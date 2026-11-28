@@ -7,7 +7,8 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
    testDir: 'tests/e2e',
-   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
+   // per-OS baselines: font rendering differs between Windows and macOS, so each keeps its own set
+   snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{projectName}/{arg}{ext}',
    fullyParallel: false,
    workers: 2,
    retries: 0,

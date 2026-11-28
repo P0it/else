@@ -1,10 +1,13 @@
 // Restore the else. database from a backup file. Run with the app stopped:
-//   pnpm restore D:\else-workspace\backups\else-2026-11-29T10-00-00-manual.db
+//   pnpm restore workspace/backups/else-2026-11-29T10-00-00-manual.db
 // Safety: refuses while the API answers on 127.0.0.1, and first copies the current DB to backups/ (nothing is deleted).
-import { copyFileSync, existsSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const workspace = process.env.ELSE_WORKSPACE ?? (process.platform === 'win32' ? 'D:\\else-workspace' : path.join(process.env.HOME ?? '.', 'else-workspace'));
+// same default as server/config.ts: <project>/workspace
+const workspace = process.env.ELSE_WORKSPACE ?? fileURLToPath(new URL('../workspace', import.meta.url));
+mkdirSync(path.join(workspace, 'backups'), { recursive: true });
 const port = process.env.ELSE_API_PORT ?? '5174';
 const source = process.argv[2];
 

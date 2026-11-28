@@ -2,7 +2,7 @@
 
 Personal Creative OS · Imagine otherwise.
 
-개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M2c: 아이디어·프로젝트·디렉터 실데이터** (레이더, 프로젝트, 브리프, 스크립트 버전, 샷, 후보가 로컬 SQLite에 저장). M2a 서버·M2b 에셋 가져오기 완료. 다음은 M2d(내보내기·백업).
+개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M2 완료** (로컬 API·SQLite, 에셋 가져오기, 레이더·프로젝트·디렉터 실데이터, 내보내기·백업). 다음은 M3(실제 편집·MP4 내보내기). 다른 PC에서 이어갈 때는 `docs/HANDOFF.md`.
 
 ## 요구 사항
 - Node 24+, pnpm 10+
@@ -16,7 +16,7 @@ pnpm dev            # 웹 http://127.0.0.1:5173 + 로컬 API 127.0.0.1:5174 · �
 ```
 
 ## 데이터 위치
-- 작업 폴더: `D:\else-workspace` (DB `else.db`, `cache/`, `exports/`, `backups/`, `logs/`). `ELSE_WORKSPACE`로 변경.
+- 작업 폴더: 프로젝트 안 `workspace/` (DB `else.db`, `cache/`, `exports/`, `backups/`, `logs/`, git 제외). `ELSE_WORKSPACE`로 변경.
 - 원본 파일은 제자리 참조하며 복사·이동·삭제하지 않습니다.
 - 허용 폴더는 설정 화면에서 관리합니다. 앱은 허용 폴더 밖의 파일을 읽지 않습니다.
 
