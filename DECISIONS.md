@@ -149,9 +149,9 @@ M0에서 제안한 스택(D-001~D-006)을 그대로 구현했다. 아래는 구�
 | text-primary | `#F1F1EF` | `#121214` | PROPOSED | 15.82:1 | 18.71:1 |
 | text-secondary | `#A6A6AB` | `#55555B` | PROPOSED | 7.38:1 | 7.40:1 |
 | text-muted | `#85858B` | `#66666C` | PROPOSED | 4.88:1 | 5.70:1 |
-| accent-primary | `#A8B4FF` | `#4F5FD6` | PROPOSED | 9.06:1 | 5.33:1 |
+| accent-primary | `#A8B4FF` | `#3F4EC4` | PROPOSED | 9.06:1 | 6.78:1 |
 | accent-primary-foreground | `#121214` | `#FFFFFF` | PROPOSED |  |  |
-| focus | `#A8B4FF` | `#4F5FD6` | PROPOSED | 9.06:1 | 5.33:1 |
+| focus | `#A8B4FF` | `#3F4EC4` | PROPOSED | 9.06:1 | 6.78:1 |
 | success | `#63C28E` | `#1E8E55` | PROPOSED | 8.21:1 | 4.15:1 |
 | warning | `#E2B45A` | `#9A6B00` | PROPOSED | 9.29:1 | 4.69:1 |
 | danger | `#EC6B63` | `#C2362E` | PROPOSED | 5.84:1 | 5.44:1 |
@@ -163,7 +163,8 @@ M0에서 제안한 스택(D-001~D-006)을 그대로 구현했다. 아래는 구�
 
 토큰 관련 판단:
 - `border-strong` 다크는 graphite `#292C33`(surface 대비 1.28:1)가 입력 테두리로 너무 약해 `#3A3D45`(1.65:1)로 올렸다. graphite는 `--brand-graphite`로 그대로 유지.
-- 라이트 `accent-primary`는 Periwinkle이 흰 표면에서 1.97:1이라 `#4F5FD6`(5.33:1)로 파생했다.
+- 라이트 `accent-primary`는 Periwinkle이 흰 표면에서 1.97:1이라 파생색을 쓴다. 활성 메뉴 텍스트(선택 배경 위)에서 AA를 맞추려고 `#4F5FD6`(3.73:1)을 `#3F4EC4`(활성 배경 4.75:1, 흰 표면 6.78:1)로 조정했다.
+- 활성 사이드바 메뉴: 텍스트와 아이콘에 `accent-primary`, 굵기 500 (소유자 요청 2026-11-28). 배경은 `surface-selected` 유지.
 - 라이트 `success`(4.15:1)는 아이콘·비텍스트(3:1) 용도로만 쓴다. StatusChip 라벨 텍스트는 `text-primary`.
 - 시맨틱 이름 `sidebar`, `accent`, `accent-foreground`가 shadcn 슬롯과 충돌해 값이 덮어써졌다. `surface-sidebar`, `accent-primary`, `accent-primary-foreground`로 개명하고 충돌 금지 테스트를 추가했다.
 - 테마 블록을 `[data-theme]` 속성 스코프로 생성해 중첩 테마 영역(갤러리의 다크/라이트 나란히 보기)이 동작한다.
@@ -196,11 +197,11 @@ M0에서 제안한 스택(D-001~D-006)을 그대로 구현했다. 아래는 구�
 ### 테스트 결과 (2026-11-28, 로컬 Windows 11, Chromium 1.65)
 | 명령 | 결과 |
 |---|---|
-| `pnpm test` (Vitest) | 69 passed |
+| `pnpm test` (Vitest) | 71 passed |
 | `pnpm lint` | 0 problems |
 | `pnpm typecheck` | 0 errors |
 | `pnpm build` | 성공 |
-| `pnpm test:e2e` (Playwright, 1440×900 + 1280×800) | 62 passed (베이스라인 재생성 후 2회 연속 통과) |
+| `pnpm test:e2e` (Playwright, 1440×900 + 1280×800) | 66 passed (베이스라인 재생성 후 2회 연속 통과) |
 
 e2e 구성: 갤러리 7섹션 × 2테마 스크린샷, 셸 today × 2테마, 사이드바 접힘, 폰트 로드, 가로 오버플로, 초기 스크롤, 인스펙터 패널/드로어 전환, 탭 순서 + 포커스 링, Ctrl+B, 감소된 모션 2종, 긴 한글 라벨 말줄임, 사이드바 토큰, axe(WCAG 2.1 AA serious/critical 0).
 참고: 한 번의 전체 실행이 PC 절전(17:53~20:05, 시스템 이벤트 42/1)을 넘겨 2건 타임아웃이 났고, 깨어 있는 상태의 재실행은 모두 통과했다.

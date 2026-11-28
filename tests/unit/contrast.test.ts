@@ -62,3 +62,14 @@ describe.each([
       expect(contrastRatio('#FFFFFF', t['danger-solid'])).toBeGreaterThanOrEqual(4.5);
    });
 });
+
+describe.each([
+   ['dark', DARK],
+   ['light', LIGHT],
+] as const)('%s active nav item', (_n, t) => {
+   it('accent-primary text on selected sidebar item meets 4.5:1', async () => {
+      const { composite, parseCssColor, toHex } = await import('@/design/contrast');
+      const activeBg = toHex(composite(parseCssColor(t['surface-selected']), parseCssColor(t['surface-sidebar'])));
+      expect(contrastRatio(t['accent-primary'], activeBg)).toBeGreaterThanOrEqual(4.5);
+   });
+});

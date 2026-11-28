@@ -91,3 +91,27 @@ test('reduced motion: theme switch applies inherited text color immediately (no 
    expect(c.body, c.prop).toBe('rgb(18, 18, 20)');
    expect(c.heading).toBe('rgb(18, 18, 20)');
 });
+
+for (const theme of ['dark', 'light'] as const) {
+   test(`active nav item text and icon use the theme accent (${theme})`, async ({ page }) => {
+      await open(page, `/projects?theme=${theme}`);
+      const c = await page.evaluate(() => {
+         const probe = document.createElement('span');
+         probe.style.color = 'var(--accent-primary)';
+         document.body.appendChild(probe);
+         const accent = getComputedStyle(probe).color;
+         probe.remove();
+         const active = document.querySelector('a[aria-current="page"][data-sidebar="menu-button"]') as HTMLElement;
+         const idle = document.querySelector('a[href="/today"][data-sidebar="menu-button"]') as HTMLElement;
+         return {
+            accent,
+            activeText: getComputedStyle(active).color,
+            activeIcon: getComputedStyle(active.querySelector('svg')!).color,
+            idleText: getComputedStyle(idle).color,
+         };
+      });
+      expect(c.activeText).toBe(c.accent);
+      expect(c.activeIcon).toBe(c.accent);
+      expect(c.idleText).not.toBe(c.accent);
+   });
+}

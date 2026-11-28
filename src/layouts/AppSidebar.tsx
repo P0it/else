@@ -16,6 +16,9 @@ import {
    useSidebar,
 } from '@/ui/sidebar';
 
+/** Active nav item: theme accent text + icon (owner request 2026-11-28). Background stays surface-selected. */
+const ACTIVE_ACCENT = 'data-[active=true]:text-accent-primary data-[active=true]:font-medium';
+
 /** Circle pattern (sidebar.tsx, MIT) with else/ui tokens; nav from src/app/nav.ts. */
 export function AppSidebar() {
    const { state } = useSidebar();
@@ -37,7 +40,7 @@ export function AppSidebar() {
                      {NAV_ITEMS.map((item) => (
                         <SidebarMenuItem key={item.to}>
                            {/* NavLink is the Slot target so the focusable <a> receives menu-button styles + focus ring */}
-                           <SidebarMenuButton asChild isActive={isActive(item.to)} tooltip={item.label}>
+                           <SidebarMenuButton asChild isActive={isActive(item.to)} tooltip={item.label} className={ACTIVE_ACCENT}>
                               <NavLink to={item.to}>
                                  <item.icon aria-hidden />
                                  <span data-nav-label className="truncate" title={item.label}>
@@ -55,7 +58,7 @@ export function AppSidebar() {
             <SidebarMenu>
                {showGallery && (
                   <SidebarMenuItem>
-                     <SidebarMenuButton asChild isActive={isActive('/gallery')} tooltip="갤러리">
+                     <SidebarMenuButton asChild isActive={isActive('/gallery')} tooltip="갤러리" className={ACTIVE_ACCENT}>
                         <NavLink to="/gallery">
                            <SwatchBook aria-hidden />
                            <span data-nav-label className="truncate" title="갤러리">
