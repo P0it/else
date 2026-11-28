@@ -108,7 +108,7 @@ export const TOKEN_EVIDENCE: Record<TokenName, Evidence> = {
    'brand-porcelain': 'OWNER-APPROVED',
    'brand-periwinkle': 'OWNER-APPROVED',
    'brand-graphite': 'OWNER-APPROVED',
-   'brand-signature': 'PROPOSED', // dark value = approved periwinkle; light mapping pending approval (BRAND.md §4)
+   'brand-signature': 'OWNER-APPROVED', // dark = periwinkle; light = #5B6BDD (option B, approved 2026-11-28)
    canvas: 'PROPOSED',
    'surface-sidebar': 'PROPOSED', // reuses brand obsidian hex
    surface: 'PROPOSED',

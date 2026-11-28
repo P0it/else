@@ -224,3 +224,13 @@ pnpm test:e2e:update     # 승인된 디자인 변경 후에만 베이스라인 
 - 다크 테마 `border-subtle`(1.22:1)은 장식용 구분선이다. 의미 있는 컨트롤 경계는 `border-strong`을 쓴다.
 - 1280×800 미만, 터치, 고배율(DSF 2) 렌더링은 검증하지 않았다.
 - 갤러리의 폰트 비교 셀은 문서화된 예외로 inline `fontWeight`/`letterSpacing`/`fontFamily`를 쓴다(린트 규칙은 색·크기·라운드·그림자만 금지).
+
+---
+
+## 소유자 승인 (2026-11-28)
+- **워드마크:** Geist Variable, weight 600, tracking -0.04em. Primary 모노크롬 / Signature 마침표 색만 변경. → OWNER-APPROVED
+- **라이트 시그니처 마침표:** 후보 B `#5B6BDD` (흰 표면 4.57:1). → `brand-signature` OWNER-APPROVED
+- **폰트:** UI 라틴 Geist, 한글 Pretendard (이의 없음, 기본 조합 유지).
+- **활성 메뉴:** 액센트 텍스트 + 아이콘 (소유자 요청 반영 후 확인).
+- **M1a 렌더 기반:** M1b 진행 승인. 개별 인터페이스 토큰은 PROPOSED 라벨을 유지하고 M1b 화면 검토에서 함께 최종 확인한다.
+- 남은 브랜드 작업: 아웃라인 SVG 패스, 파비콘/아이콘은 별도 승인 후.

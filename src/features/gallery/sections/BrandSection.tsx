@@ -17,7 +17,7 @@ export function BrandSection() {
       <GallerySection
          id="brand"
          title="브랜드 워드마크"
-         evidence="OWNER-APPROVED: 이름 else., Primary 모노크롬, Signature Periwinkle 마침표, 4색 팔레트. PROPOSED: 크기·굵기·자간·라이트 시그니처 색. 현재 live text이며 최종 아웃라인 SVG는 승인 후 제작."
+         evidence="OWNER-APPROVED: 이름 else., Primary 모노크롬, Signature Periwinkle 마침표, 4색 팔레트, 워드마크 Geist 600 · 자간 -0.04em, 라이트 시그니처 #5B6BDD (2026-11-28). PROPOSED: 크기 단계. 현재 live text이며 아웃라인 SVG는 다음 단계."
       >
          <div className="grid grid-cols-2 gap-4">
             {(['dark', 'light'] as const).map((theme) => (
@@ -37,12 +37,12 @@ export function BrandSection() {
          </div>
 
          <div className="grid grid-cols-2 gap-4">
-            <Surface theme="light" label="라이트 시그니처 마침표 후보 — 승인 필요">
+            <Surface theme="light" label="라이트 시그니처 마침표 — B 승인 (2026-11-28)">
                <div className="flex items-end gap-10">
                   <Specimen label="A · 원색 Periwinkle #A8B4FF (흰 표면 1.97:1, 비권장)">
                      <BrandLogo variant="signature" size="lg" periodColor="periwinkle" />
                   </Specimen>
-                  <Specimen label="B · 파생 #5B6BDD (흰 표면 4.57:1, 제안)">
+                  <Specimen label="B · 파생 #5B6BDD (흰 표면 4.57:1) · 승인됨">
                      <BrandLogo variant="signature" size="lg" />
                   </Specimen>
                </div>
