@@ -1,1 +1,1 @@
-{"root":["./server/app.ts","./server/config.ts","./server/main.ts","./server/security.ts"],"version":"5.9.3"}
+{"root":["./server/app.ts","./server/config.ts","./server/main.ts","./server/paths.ts","./server/security.ts","./server/workspace.ts","./server/db/index.ts"],"version":"5.9.3"}
