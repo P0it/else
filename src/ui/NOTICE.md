@@ -11,6 +11,8 @@ Copied on 2026-11-28 into `src/ui/` plus `src/lib/cn.ts` and `src/lib/use-mobile
 - Removed `'use client'` directives (Vite SPA, no RSC).
 - `sonner.tsx`: `next-themes` dependency replaced by reading `html[data-theme]`.
 - `cn.ts`: LexoRank re-export dropped.
+- `command.tsx`: `CommandDialog` sr-only header moved inside `DialogContent` (Radix requires the title within content for the dialog's accessible name).
+- `checkbox.tsx`: hard-coded `violet-500`/`text-white` replaced by `accent-primary` tokens. `dialog.tsx`, `sheet.tsx`, `alert-dialog.tsx`: `bg-black/50|80` scrim replaced by `bg-overlay` token.
 - Visual values are supplied through CSS variables defined in `src/design/tokens.css`; class strings are otherwise unchanged.
 
 ## MIT License

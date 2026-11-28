@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 /**
  * else. wordmark. Live text (final outlined SVG pending approval — BRAND.md §2).
  * primary  = monochrome (period follows text color)
- * signature = period in brand periwinkle (dark) / accent (light), identical geometry.
+ * signature = period in --brand-signature (dark: periwinkle #A8B4FF; light: PROPOSED mapping), identical geometry.
  */
 const logoVariants = cva(
    'inline-flex items-baseline select-none font-semibold leading-none tracking-logo text-text-primary',
@@ -28,18 +28,32 @@ export type BrandLogoProps = VariantProps<typeof logoVariants> & {
    className?: string;
    /** Gallery comparison only: override the latin font family. */
    fontFamily?: string;
+   /** Gallery comparison only: force raw periwinkle instead of the theme-mapped signature token. */
+   periodColor?: 'token' | 'periwinkle';
+   /** Gallery comparison only: weight / tracking specimens. */
+   style?: React.CSSProperties;
 };
 
-export function BrandLogo({ variant = 'primary', size, href, className, fontFamily }: BrandLogoProps) {
+export function BrandLogo({
+   variant = 'primary',
+   size,
+   href,
+   className,
+   fontFamily,
+   periodColor = 'token',
+   style: styleProp,
+}: BrandLogoProps) {
    const tone = variant === 'signature' ? 'periwinkle' : 'mono';
-   const style = fontFamily ? { fontFamily } : undefined;
+   const style = fontFamily || styleProp ? { ...styleProp, ...(fontFamily ? { fontFamily } : null) } : undefined;
    const inner = (
       <>
          else
          <span
             data-period
             data-tone={tone}
-            className={cn(tone === 'periwinkle' && 'text-brand-periwinkle [html[data-theme=light]_&]:text-accent')}
+            className={cn(
+               tone === 'periwinkle' && (periodColor === 'periwinkle' ? 'text-brand-periwinkle' : 'text-brand-signature')
+            )}
          >
             .
          </span>

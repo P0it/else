@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-r
 import { AppShell } from '@/layouts/AppShell';
 import { StubPage } from '@/features/stubs/StubPage';
 import { NAV_ITEMS } from '@/app/nav';
+import { GalleryPage } from '@/features/gallery/GalleryPage';
 
 function ShellLayout() {
    return (
@@ -11,9 +12,6 @@ function ShellLayout() {
    );
 }
 
-// Gallery element is swapped for GalleryPage in Task 6.
-const GalleryPlaceholder = () => <StubPage title="갤러리" />;
-
 export const routes: RouteObject[] = [
    {
       path: '/',
@@ -21,7 +19,7 @@ export const routes: RouteObject[] = [
       children: [
          { index: true, element: <Navigate to="/today" replace /> },
          ...NAV_ITEMS.map((n) => ({ path: n.to, element: <StubPage title={n.label} /> })),
-         { path: '/gallery/*', element: <GalleryPlaceholder /> },
+         { path: '/gallery/*', element: <GalleryPage /> },
       ],
    },
 ];

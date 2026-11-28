@@ -21,3 +21,18 @@ it('brand hex values are exactly the approved ones', () => {
    expect(DARK['brand-periwinkle']).toBe('#A8B4FF');
    expect(DARK['brand-graphite']).toBe('#292C33');
 });
+
+it('theme blocks are scoped by attribute so nested [data-theme] regions work', () => {
+   const css = fs.readFileSync('src/design/tokens.css', 'utf8');
+   expect(css).toMatch(/\[data-theme='light'\]\s*\{/);
+   expect(css).toMatch(/:root,\s*\[data-theme='dark'\]\s*\{/);
+   // shadcn slots must be re-declared in every theme scope (var() resolves where declared)
+   expect(css).toMatch(/:root,\s*\[data-theme\]\s*\{[^}]*--background: var\(--surface\)/);
+});
+
+it('no semantic token name collides with a shadcn slot name', async () => {
+   const { SHADCN_SLOTS, TOKEN_NAMES } = await import('@/design/tokens');
+   const slots = new Set(Object.keys(SHADCN_SLOTS));
+   const collisions = TOKEN_NAMES.filter((n) => slots.has(n));
+   expect(collisions).toEqual([]);
+});

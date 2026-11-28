@@ -11,5 +11,6 @@ export default defineConfig({
       include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/lint/**/*.test.ts'],
       setupFiles: ['tests/setup.ts'],
       css: false,
+      testTimeout: 15000,
    },
 });

@@ -14,9 +14,11 @@ export const TOKEN_NAMES = [
    'brand-porcelain',
    'brand-periwinkle',
    'brand-graphite',
+   // signature wordmark period (dark = periwinkle, light = PROPOSED derived mapping)
+   'brand-signature',
    // surfaces
    'canvas',
-   'sidebar',
+   'surface-sidebar',
    'surface',
    'surface-raised',
    'surface-hover',
@@ -29,13 +31,17 @@ export const TOKEN_NAMES = [
    'text-secondary',
    'text-muted',
    // accent & focus
-   'accent',
-   'accent-foreground',
+   'accent-primary',
+   'accent-primary-foreground',
    'focus',
    // status
    'success',
    'warning',
    'danger',
+   // solid fill for destructive buttons (white label must pass AA)
+   'danger-solid',
+   // modal scrim behind dialogs / sheets
+   'overlay',
 ] as const;
 
 export type TokenName = (typeof TOKEN_NAMES)[number];
@@ -51,8 +57,9 @@ const BRAND = {
 
 export const DARK: TokenSet = {
    ...BRAND,
+   'brand-signature': '#A8B4FF',
    canvas: '#0F0F11',
-   sidebar: '#121214',
+   'surface-sidebar': '#121214',
    surface: '#17171A',
    'surface-raised': '#1D1D21',
    'surface-hover': 'rgba(241,241,239,0.05)',
@@ -62,18 +69,21 @@ export const DARK: TokenSet = {
    'text-primary': '#F1F1EF',
    'text-secondary': '#A6A6AB',
    'text-muted': '#85858B',
-   accent: '#A8B4FF',
-   'accent-foreground': '#121214',
+   'accent-primary': '#A8B4FF',
+   'accent-primary-foreground': '#121214',
    focus: '#A8B4FF',
    success: '#63C28E',
    warning: '#E2B45A',
    danger: '#EC6B63',
+   'danger-solid': '#C2362E',
+   overlay: 'rgba(0,0,0,0.6)',
 };
 
 export const LIGHT: TokenSet = {
    ...BRAND,
+   'brand-signature': '#5B6BDD',
    canvas: '#F1F1EF',
-   sidebar: '#E9E9E6',
+   'surface-sidebar': '#E9E9E6',
    surface: '#FFFFFF',
    'surface-raised': '#FFFFFF',
    'surface-hover': 'rgba(18,18,20,0.04)',
@@ -83,12 +93,14 @@ export const LIGHT: TokenSet = {
    'text-primary': '#121214',
    'text-secondary': '#55555B',
    'text-muted': '#66666C',
-   accent: '#4F5FD6',
-   'accent-foreground': '#FFFFFF',
+   'accent-primary': '#4F5FD6',
+   'accent-primary-foreground': '#FFFFFF',
    focus: '#4F5FD6',
    success: '#1E8E55',
    warning: '#9A6B00',
    danger: '#C2362E',
+   'danger-solid': '#C2362E',
+   overlay: 'rgba(18,18,20,0.32)',
 };
 
 export const TOKEN_EVIDENCE: Record<TokenName, Evidence> = {
@@ -96,8 +108,9 @@ export const TOKEN_EVIDENCE: Record<TokenName, Evidence> = {
    'brand-porcelain': 'OWNER-APPROVED',
    'brand-periwinkle': 'OWNER-APPROVED',
    'brand-graphite': 'OWNER-APPROVED',
+   'brand-signature': 'PROPOSED', // dark value = approved periwinkle; light mapping pending approval (BRAND.md §4)
    canvas: 'PROPOSED',
-   sidebar: 'PROPOSED', // reuses brand obsidian hex
+   'surface-sidebar': 'PROPOSED', // reuses brand obsidian hex
    surface: 'PROPOSED',
    'surface-raised': 'PROPOSED',
    'surface-hover': 'PROPOSED',
@@ -107,12 +120,14 @@ export const TOKEN_EVIDENCE: Record<TokenName, Evidence> = {
    'text-primary': 'PROPOSED', // reuses brand porcelain hex in dark
    'text-secondary': 'PROPOSED',
    'text-muted': 'PROPOSED',
-   accent: 'PROPOSED', // dark = brand periwinkle; light derived for AA
-   'accent-foreground': 'PROPOSED',
+   'accent-primary': 'PROPOSED', // dark = brand periwinkle; light derived for AA
+   'accent-primary-foreground': 'PROPOSED',
    focus: 'PROPOSED',
    success: 'PROPOSED',
    warning: 'PROPOSED',
    danger: 'PROPOSED',
+   'danger-solid': 'PROPOSED',
+   overlay: 'PROPOSED',
 };
 
 /** Non-color scale tokens (PROPOSED). Radii: control 6, card 8, media 10 — DESIGN.md ranges. */
@@ -145,16 +160,16 @@ export const SHADCN_SLOTS: Record<string, string> = {
    'muted-foreground': 'var(--text-muted)',
    accent: 'var(--surface-selected)',
    'accent-foreground': 'var(--text-primary)',
-   destructive: 'var(--danger)',
+   destructive: 'var(--danger-solid)',
    'destructive-foreground': 'var(--text-primary)',
    border: 'var(--border-subtle)',
    input: 'var(--border-strong)',
    ring: 'var(--focus)',
    container: 'var(--surface)',
-   sidebar: 'var(--sidebar)',
+   sidebar: 'var(--surface-sidebar)',
    'sidebar-foreground': 'var(--text-primary)',
-   'sidebar-primary': 'var(--accent)',
-   'sidebar-primary-foreground': 'var(--accent-foreground)',
+   'sidebar-primary': 'var(--accent-primary)',
+   'sidebar-primary-foreground': 'var(--accent-primary-foreground)',
    'sidebar-accent': 'var(--surface-selected)',
    'sidebar-accent-foreground': 'var(--text-primary)',
    'sidebar-border': 'var(--border-subtle)',

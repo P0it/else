@@ -57,7 +57,7 @@ const STATUS_META: Record<Status, { icon: LucideIcon; tone: 'neutral' | 'accent'
 
 const TONE_CLASS = {
    neutral: 'text-text-secondary',
-   accent: 'text-accent',
+   accent: 'text-accent-primary',
    success: 'text-success',
    warning: 'text-warning',
    danger: 'text-danger',

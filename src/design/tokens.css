@@ -2,14 +2,15 @@
 /* Evidence: OWNER-APPROVED = BRAND.md palette; MEASURED = Circle demo measurement; PROPOSED = else/ui adaptation (pending approval). */
 
 :root,
-:root[data-theme='dark'] {
+[data-theme='dark'] {
    color-scheme: dark;
    --brand-obsidian: #121214; /* OWNER-APPROVED */
    --brand-porcelain: #F1F1EF; /* OWNER-APPROVED */
    --brand-periwinkle: #A8B4FF; /* OWNER-APPROVED */
    --brand-graphite: #292C33; /* OWNER-APPROVED */
+   --brand-signature: #A8B4FF; /* PROPOSED */
    --canvas: #0F0F11; /* PROPOSED */
-   --sidebar: #121214; /* PROPOSED */
+   --surface-sidebar: #121214; /* PROPOSED */
    --surface: #17171A; /* PROPOSED */
    --surface-raised: #1D1D21; /* PROPOSED */
    --surface-hover: rgba(241,241,239,0.05); /* PROPOSED */
@@ -19,12 +20,14 @@
    --text-primary: #F1F1EF; /* PROPOSED */
    --text-secondary: #A6A6AB; /* PROPOSED */
    --text-muted: #85858B; /* PROPOSED */
-   --accent: #A8B4FF; /* PROPOSED */
-   --accent-foreground: #121214; /* PROPOSED */
+   --accent-primary: #A8B4FF; /* PROPOSED */
+   --accent-primary-foreground: #121214; /* PROPOSED */
    --focus: #A8B4FF; /* PROPOSED */
    --success: #63C28E; /* PROPOSED */
    --warning: #E2B45A; /* PROPOSED */
    --danger: #EC6B63; /* PROPOSED */
+   --danger-solid: #C2362E; /* PROPOSED */
+   --overlay: rgba(0,0,0,0.6); /* PROPOSED */
    --radius-control: 6px;
    --radius-card: 8px;
    --radius-media: 10px;
@@ -37,14 +40,15 @@
    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
    color-scheme: light;
    --brand-obsidian: #121214; /* OWNER-APPROVED */
    --brand-porcelain: #F1F1EF; /* OWNER-APPROVED */
    --brand-periwinkle: #A8B4FF; /* OWNER-APPROVED */
    --brand-graphite: #292C33; /* OWNER-APPROVED */
+   --brand-signature: #5B6BDD; /* PROPOSED */
    --canvas: #F1F1EF; /* PROPOSED */
-   --sidebar: #E9E9E6; /* PROPOSED */
+   --surface-sidebar: #E9E9E6; /* PROPOSED */
    --surface: #FFFFFF; /* PROPOSED */
    --surface-raised: #FFFFFF; /* PROPOSED */
    --surface-hover: rgba(18,18,20,0.04); /* PROPOSED */
@@ -54,16 +58,20 @@
    --text-primary: #121214; /* PROPOSED */
    --text-secondary: #55555B; /* PROPOSED */
    --text-muted: #66666C; /* PROPOSED */
-   --accent: #4F5FD6; /* PROPOSED */
-   --accent-foreground: #FFFFFF; /* PROPOSED */
+   --accent-primary: #4F5FD6; /* PROPOSED */
+   --accent-primary-foreground: #FFFFFF; /* PROPOSED */
    --focus: #4F5FD6; /* PROPOSED */
    --success: #1E8E55; /* PROPOSED */
    --warning: #9A6B00; /* PROPOSED */
    --danger: #C2362E; /* PROPOSED */
+   --danger-solid: #C2362E; /* PROPOSED */
+   --overlay: rgba(18,18,20,0.32); /* PROPOSED */
 }
 
-/* shadcn slot mapping — vendored primitives in src/ui consume these. */
-:root {
+/* shadcn slot mapping — vendored primitives in src/ui consume these.
+   Re-declared in every theme scope so nested [data-theme] regions resolve their own values. */
+:root,
+[data-theme] {
    --background: var(--surface);
    --foreground: var(--text-primary);
    --card: var(--surface-raised);
@@ -78,16 +86,16 @@
    --muted-foreground: var(--text-muted);
    --accent: var(--surface-selected);
    --accent-foreground: var(--text-primary);
-   --destructive: var(--danger);
+   --destructive: var(--danger-solid);
    --destructive-foreground: var(--text-primary);
    --border: var(--border-subtle);
    --input: var(--border-strong);
    --ring: var(--focus);
    --container: var(--surface);
-   --sidebar: var(--sidebar);
+   --sidebar: var(--surface-sidebar);
    --sidebar-foreground: var(--text-primary);
-   --sidebar-primary: var(--accent);
-   --sidebar-primary-foreground: var(--accent-foreground);
+   --sidebar-primary: var(--accent-primary);
+   --sidebar-primary-foreground: var(--accent-primary-foreground);
    --sidebar-accent: var(--surface-selected);
    --sidebar-accent-foreground: var(--text-primary);
    --sidebar-border: var(--border-subtle);
@@ -99,8 +107,9 @@
    --color-brand-porcelain: var(--brand-porcelain);
    --color-brand-periwinkle: var(--brand-periwinkle);
    --color-brand-graphite: var(--brand-graphite);
+   --color-brand-signature: var(--brand-signature);
    --color-canvas: var(--canvas);
-   --color-sidebar: var(--sidebar);
+   --color-surface-sidebar: var(--surface-sidebar);
    --color-surface: var(--surface);
    --color-surface-raised: var(--surface-raised);
    --color-surface-hover: var(--surface-hover);
@@ -110,12 +119,14 @@
    --color-text-primary: var(--text-primary);
    --color-text-secondary: var(--text-secondary);
    --color-text-muted: var(--text-muted);
-   --color-accent: var(--accent);
-   --color-accent-foreground: var(--accent-foreground);
+   --color-accent-primary: var(--accent-primary);
+   --color-accent-primary-foreground: var(--accent-primary-foreground);
    --color-focus: var(--focus);
    --color-success: var(--success);
    --color-warning: var(--warning);
    --color-danger: var(--danger);
+   --color-danger-solid: var(--danger-solid);
+   --color-overlay: var(--overlay);
    --color-background: var(--background);
    --color-foreground: var(--foreground);
    --color-card: var(--card);

@@ -7,17 +7,17 @@ const pairs: readonly Pair[] = [
    ['text-primary', 'surface', 4.5],
    ['text-secondary', 'surface', 4.5],
    ['text-muted', 'surface', 4.5],
-   ['text-primary', 'sidebar', 4.5],
-   ['text-secondary', 'sidebar', 4.5],
-   ['text-muted', 'sidebar', 4.5],
+   ['text-primary', 'surface-sidebar', 4.5],
+   ['text-secondary', 'surface-sidebar', 4.5],
+   ['text-muted', 'surface-sidebar', 4.5],
    ['text-primary', 'surface-raised', 4.5],
    ['text-secondary', 'surface-raised', 4.5],
-   ['accent', 'surface', 3],
+   ['accent-primary', 'surface', 3],
    ['focus', 'surface', 3],
    ['success', 'surface', 3],
    ['warning', 'surface', 3],
    ['danger', 'surface', 3],
-   ['accent-foreground', 'accent', 4.5],
+   ['accent-primary-foreground', 'accent-primary', 4.5],
    ['border-strong', 'surface', 1.5],
 ];
 
@@ -32,10 +32,33 @@ describe.each([
 });
 
 it('light theme never uses periwinkle as accent text', () => {
-   expect(LIGHT['accent'].toLowerCase()).not.toBe('#a8b4ff');
+   expect(LIGHT['accent-primary'].toLowerCase()).not.toBe('#a8b4ff');
 });
 
 it('contrastRatio composites rgba foreground over background', () => {
    expect(contrastRatio('rgba(255,255,255,0)', '#000000')).toBeCloseTo(1, 5);
    expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 1);
+});
+
+describe.each([
+   ['dark', DARK],
+   ['light', LIGHT],
+] as const)('%s signature period', (_n, t) => {
+   it('brand-signature period meets 3:1 graphic contrast on surface and sidebar', () => {
+      expect(contrastRatio(t['brand-signature'], t['surface'])).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(t['brand-signature'], t['surface-sidebar'])).toBeGreaterThanOrEqual(3);
+   });
+});
+
+it('dark signature period is exactly brand periwinkle', () => {
+   expect(DARK['brand-signature']).toBe('#A8B4FF');
+});
+
+describe.each([
+   ['dark', DARK],
+   ['light', LIGHT],
+] as const)('%s destructive button', (_n, t) => {
+   it('white label on danger-solid meets 4.5:1', () => {
+      expect(contrastRatio('#FFFFFF', t['danger-solid'])).toBeGreaterThanOrEqual(4.5);
+   });
 });

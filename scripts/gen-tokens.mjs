@@ -39,19 +39,21 @@ const css = `/* GENERATED from src/design/tokens.ts by scripts/gen-tokens.mjs �
 /* Evidence: OWNER-APPROVED = BRAND.md palette; MEASURED = Circle demo measurement; PROPOSED = else/ui adaptation (pending approval). */
 
 :root,
-:root[data-theme='dark'] {
+[data-theme='dark'] {
    color-scheme: dark;
 ${block(DARK)}
 ${scale}
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
    color-scheme: light;
 ${block(LIGHT)}
 }
 
-/* shadcn slot mapping — vendored primitives in src/ui consume these. */
-:root {
+/* shadcn slot mapping — vendored primitives in src/ui consume these.
+   Re-declared in every theme scope so nested [data-theme] regions resolve their own values. */
+:root,
+[data-theme] {
 ${slots}
 }
 
