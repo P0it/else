@@ -103,7 +103,7 @@ export const TOKEN_EVIDENCE: Record<TokenName, Evidence> = {
    'surface-hover': 'PROPOSED',
    'surface-selected': 'PROPOSED',
    'border-subtle': 'PROPOSED',
-   'border-strong': 'PROPOSED', // reuses brand graphite hex in dark
+   'border-strong': 'PROPOSED', // graphite #292C33 measured 1.28:1 on surface (too faint for input borders); lifted to #3A3D45
    'text-primary': 'PROPOSED', // reuses brand porcelain hex in dark
    'text-secondary': 'PROPOSED',
    'text-muted': 'PROPOSED',
@@ -120,8 +120,8 @@ export const SCALE = {
    'radius-control': '6px',
    'radius-card': '8px',
    'radius-media': '10px',
-   'sidebar-width': '244px', // MEASURED (Circle demo) — starting point
-   'sidebar-width-icon': '48px', // SOURCE (Circle 3rem)
+   'shell-sidebar-width': '244px', // MEASURED (Circle demo) — starting point
+   'shell-sidebar-width-icon': '48px', // SOURCE (Circle 3rem)
    'header-row': '40px', // MEASURED (Circle header row)
    'inspector-width': '320px', // PROPOSED
    'duration-fast': '120ms',

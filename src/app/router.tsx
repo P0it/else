@@ -1,18 +1,27 @@
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router';
+import { AppShell } from '@/layouts/AppShell';
+import { StubPage } from '@/features/stubs/StubPage';
+import { NAV_ITEMS } from '@/app/nav';
 
-// Placeholder elements; replaced by AppShell + StubPage in Task 5 and GalleryPage in Task 6.
-const Placeholder = ({ name }: { name: string }) => <div>{name}</div>;
+function ShellLayout() {
+   return (
+      <AppShell>
+         <Outlet />
+      </AppShell>
+   );
+}
 
-export const PRIMARY_PATHS = ['/today', '/radar', '/projects', '/library', '/jobs', '/settings'] as const;
+// Gallery element is swapped for GalleryPage in Task 6.
+const GalleryPlaceholder = () => <StubPage title="갤러리" />;
 
 export const routes: RouteObject[] = [
    {
       path: '/',
-      element: <Outlet />,
+      element: <ShellLayout />,
       children: [
          { index: true, element: <Navigate to="/today" replace /> },
-         ...PRIMARY_PATHS.map((path) => ({ path, element: <Placeholder name={path} /> })),
-         { path: '/gallery/*', element: <Placeholder name="gallery" /> },
+         ...NAV_ITEMS.map((n) => ({ path: n.to, element: <StubPage title={n.label} /> })),
+         { path: '/gallery/*', element: <GalleryPlaceholder /> },
       ],
    },
 ];

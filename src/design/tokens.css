@@ -28,8 +28,8 @@
    --radius-control: 6px;
    --radius-card: 8px;
    --radius-media: 10px;
-   --sidebar-width: 244px;
-   --sidebar-width-icon: 48px;
+   --shell-sidebar-width: 244px;
+   --shell-sidebar-width-icon: 48px;
    --header-row: 40px;
    --inspector-width: 320px;
    --duration-fast: 120ms;
