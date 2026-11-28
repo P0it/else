@@ -41,3 +41,10 @@
    line-height: 16px;
    font-variant-numeric: tabular-nums;
 }
+
+/* Wordmark sizes (PROPOSED; BRAND.md sm/md/lg + xl for splash). Live text until outlined SVG approved. */
+@utility text-logo-sm { font-size: 16px; }
+@utility text-logo-md { font-size: 22px; }
+@utility text-logo-lg { font-size: 40px; }
+@utility text-logo-xl { font-size: 72px; }
+@utility tracking-logo { letter-spacing: -0.04em; }
