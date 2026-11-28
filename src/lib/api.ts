@@ -210,6 +210,10 @@ export const api = {
    reorderShots: (projectId: string, ids: string[]) => request<{ shots: Shot[] }>('POST', `/api/projects/${projectId}/shots/reorder`, { ids }),
    addCandidate: (shotId: string, input: { provider: string; prompt?: string; assetId?: string | null; note?: string }) => request<Candidate>('POST', `/api/shots/${shotId}/candidates`, input),
    approveCandidate: (shotId: string, candidateId: string) => request<Shot>('POST', `/api/shots/${shotId}/approve`, { candidateId }),
+
+   exportProject: (id: string) => request<{ folder: string; files: string[] }>('POST', `/api/projects/${id}/export`, {}),
+   backup: () => request<{ file: string; sizeBytes: number }>('POST', '/api/backups', {}),
+   backups: () => request<{ backups: { name: string; sizeBytes: number; createdAt: string }[]; folder: string }>('GET', '/api/backups'),
 };
 
 export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];

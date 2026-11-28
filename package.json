@@ -17,7 +17,8 @@
     "dev:web": "vite",
     "dev:api": "tsx watch --clear-screen=false server/main.ts",
     "start": "tsx server/main.ts",
-    "dev:e2e": "concurrently -k -n web,api \"vite --bypass-lock\" \"tsx server/main.ts\""
+    "dev:e2e": "concurrently -k -n web,api \"vite --bypass-lock\" \"tsx server/main.ts\"",
+    "restore": "node scripts/restore.mjs"
   },
   "keywords": [],
   "author": "",

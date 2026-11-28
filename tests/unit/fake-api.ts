@@ -24,6 +24,7 @@ export const EMPTY_API: Routes = {
    'GET /api/assets': { assets: [] },
    'GET /api/ideas': { ideas: [] },
    'GET /api/projects': { projects: [] },
+   'GET /api/backups': { backups: [], folder: 'D:\\else-workspace\\backups' },
    'GET /api/settings': { workspace: 'D:\\else-workspace', approvedRoots: [], warnings: [] },
    'GET /api/tools': { ffmpeg: { status: 'missing' }, ffprobe: { status: 'missing' }, claude: { status: 'missing' }, checkedAt: '' },
 };

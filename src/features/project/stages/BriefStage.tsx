@@ -5,7 +5,6 @@ import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 import { Input } from '@/ui/input';
-import { PendingAction } from '@/patterns/PendingAction';
 import { MediaThumb } from '@/patterns/MediaThumb';
 import { copyText } from '@/lib/clipboard';
 import { api, assetThumbUrl, type Brief, type Project } from '@/lib/api';
@@ -67,6 +66,7 @@ export function BriefStage({ project }: { project: Project }) {
       setNextStep(project.nextStep);
    }, [project.id, project.brief, project.format, project.nextStep]);
    const dirty = JSON.stringify(draft) !== JSON.stringify(project.brief) || format !== project.format || nextStep !== project.nextStep;
+   const exportNow = useMutation({ mutationFn: () => api.exportProject(project.id) });
    const save = useMutation({
       mutationFn: () => api.updateProject(project.id, { brief: draft, format, nextStep }),
       onSuccess: (p) => {
@@ -91,7 +91,10 @@ export function BriefStage({ project }: { project: Project }) {
                      <Copy aria-hidden />
                      Markdown 복사
                   </Button>
-                  <PendingAction label="JSON 내보내기" milestone="M2" icon={FileJson} />
+                  <Button type="button" size="xs" variant="outline" onClick={() => exportNow.mutate()} disabled={exportNow.isPending || dirty} title={dirty ? '저장한 뒤 내보낼 수 있습니다' : undefined}>
+                     <FileJson aria-hidden />
+                     내보내기
+                  </Button>
                   <Button type="submit" size="xs" variant="secondary" disabled={!dirty || save.isPending}>
                      <Save aria-hidden />
                      {save.isPending ? '저장 중' : dirty ? '저장' : '저장됨'}
@@ -99,6 +102,12 @@ export function BriefStage({ project }: { project: Project }) {
                </div>
             </div>
             {save.isError && <p className="text-meta text-danger">저장하지 못했습니다: {String(save.error)}</p>}
+            {exportNow.isSuccess && (
+               <p role="status" className="text-meta text-text-secondary">
+                  내보냈습니다: <span className="text-mono break-all">{exportNow.data.folder}</span> (brief.md, prompts.md, project.json)
+               </p>
+            )}
+            {exportNow.isError && <p className="text-meta text-danger">내보내지 못했습니다: {String(exportNow.error)}</p>}
             <div className="grid grid-cols-2 gap-3">
                <div className="flex flex-col gap-1.5">
                   <Label htmlFor="p-format">포맷 요약</Label>

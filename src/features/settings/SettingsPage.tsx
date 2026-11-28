@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, FolderPlus, HardDrive, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, DatabaseBackup, FolderPlus, HardDrive, RefreshCw, ShieldCheck, Trash2, XCircle } from 'lucide-react';
+import { formatBytes } from '@/lib/format';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -60,6 +61,44 @@ function ToolLine({ name, tool }: { name: string; tool?: ToolStatus }) {
             </span>
          )}
       </div>
+   );
+}
+
+function BackupSection() {
+   const qc = useQueryClient();
+   const list = useQuery({ queryKey: ['backups'], queryFn: api.backups });
+   const run = useMutation({ mutationFn: api.backup, onSuccess: () => qc.invalidateQueries({ queryKey: ['backups'] }) });
+   const items = list.data?.backups ?? [];
+   return (
+      <Section title="백업" icon={DatabaseBackup} description="데이터베이스를 작업 폴더의 backups에 복사합니다. 마이그레이션 직전에도 자동으로 백업합니다.">
+         <div className="flex items-center gap-2">
+            <Button size="xs" variant="secondary" onClick={() => run.mutate()} disabled={run.isPending || list.isError}>
+               <DatabaseBackup aria-hidden />
+               지금 백업
+            </Button>
+            {run.isSuccess && <span className="text-meta text-success">백업했습니다 · {formatBytes(run.data.sizeBytes)}</span>}
+            {run.isError && <span className="text-meta text-danger">백업하지 못했습니다</span>}
+         </div>
+         {list.isError ? (
+            <ServerError error={list.error} onRetry={() => list.refetch()} />
+         ) : items.length === 0 ? (
+            <p className="text-body text-text-muted">아직 백업이 없습니다.</p>
+         ) : (
+            <ul aria-label="백업 목록" className="flex flex-col divide-y divide-border-subtle rounded-control border border-border-subtle">
+               {items.slice(0, 5).map((b) => (
+                  <li key={b.name} className="flex items-center gap-3 px-3 py-2">
+                     <span className="text-mono min-w-0 flex-1 truncate" title={b.name}>
+                        {b.name}
+                     </span>
+                     <span className="text-meta text-text-muted tabular-nums">{formatBytes(b.sizeBytes)}</span>
+                  </li>
+               ))}
+            </ul>
+         )}
+         <p className="text-meta text-text-muted">
+            복원은 앱을 끈 상태에서 터미널로 실행합니다: <code className="text-mono">pnpm restore &lt;백업 파일&gt;</code>. 복원 전에 현재 DB를 먼저 보관합니다.
+         </p>
+      </Section>
    );
 }
 
@@ -200,6 +239,8 @@ export function SettingsPage() {
                      </div>
                   )}
                </Section>
+
+               <BackupSection />
 
                <Section title="개인정보 · 비용 정책" icon={ShieldCheck}>
                   <ul className="text-body flex list-disc flex-col gap-1 pl-5 text-text-secondary">
