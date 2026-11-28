@@ -9,6 +9,9 @@ import type { AppContext } from './context';
 import { createJobQueue } from './jobs/queue';
 import { selftestHandler } from './jobs/handlers/selftest';
 import { registerJobRoutes } from './routes/jobs';
+import { registerAssetRoutes } from './routes/assets';
+import { createAssetRepo } from './assets/repo';
+import { importAssetsHandler } from './jobs/handlers/import-assets';
 
 export type AppOptions = {
    workspace: string;
@@ -19,7 +22,7 @@ export type AppOptions = {
    toolsEnv?: NodeJS.ProcessEnv;
 };
 
-export const VERSION = '0.2.0-m2a';
+export const VERSION = '0.3.0-m2b';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -37,7 +40,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       tools: createToolsCache({ env: opts.toolsEnv ?? process.env }),
    };
 
-   const queue = createJobQueue(db, { 'tools.selftest': selftestHandler(opts.toolsEnv ?? process.env) });
+   const env = opts.toolsEnv ?? process.env;
+   const assets = createAssetRepo(db);
+   const queue = createJobQueue(db, {
+      'tools.selftest': selftestHandler(env),
+      'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
+   });
    const interrupted = queue.recoverInterrupted();
    if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
    queue.start();
@@ -53,5 +61,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
    registerSettingsRoutes(app, ctx);
    registerJobRoutes(app, queue);
+   registerAssetRoutes(app, ctx, assets, queue);
    return app;
 }
