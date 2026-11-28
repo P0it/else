@@ -28,7 +28,8 @@ export type Project = {
       budget: string;
       boundaries: string;
    };
-   demo: true;
+   /** set on M1b fixtures only */
+   demo?: true;
 };
 
 export type Source = {
@@ -38,7 +39,8 @@ export type Source = {
    observedAt: string; // ISO datetime
    provenance: string;
    metric?: { label: string; value?: number; unit?: string; denominator?: string };
-   demo: true;
+   /** set on M1b fixtures only */
+   demo?: true;
 };
 
 export type IdeaLane = 'trend' | 'original' | 'experimental';
@@ -61,7 +63,8 @@ export type Idea = {
    alternatives: string[];
    sources: Source[];
    tags: string[];
-   demo: true;
+   /** set on M1b fixtures only */
+   demo?: true;
 };
 
 export type Candidate = {
@@ -91,7 +94,8 @@ export type Shot = {
    thumb?: string;
    candidates: Candidate[];
    approvedCandidateId?: string;
-   demo: true;
+   /** set on M1b fixtures only */
+   demo?: true;
 };
 
 export type AssetKind = 'image' | 'video' | 'audio';
@@ -117,5 +121,6 @@ export type Asset = {
    parentId?: string;
    linkedProjects: string[];
    importedAt: string;
-   demo: true;
+   /** set on M1b fixtures only */
+   demo?: true;
 };

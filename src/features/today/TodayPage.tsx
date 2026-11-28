@@ -1,24 +1,27 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, Clapperboard, Lightbulb, ListChecks, Receipt } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Clapperboard, FolderKanban, Lightbulb, ListChecks, Receipt } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { PageHeader } from '@/layouts/PageHeader';
-import { DemoBadge } from '@/patterns/DemoBadge';
-import { PendingAction } from '@/patterns/PendingAction';
 import { MediaThumb } from '@/patterns/MediaThumb';
 import { EmptyState } from '@/patterns/EmptyState';
-import { MODE_LABELS, PROJECTS, STAGE_LABELS } from '@/features/fixtures';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
 import { JobRow } from '@/patterns/JobRow';
 import { ServerError } from '@/patterns/ServerError';
+import { api, assetThumbUrl } from '@/lib/api';
+import { MODE_LABELS, STAGE_LABELS } from '@/features/labels';
+import { NewProjectDialog } from '@/features/projects/ProjectsPage';
 
-/** Today: one primary create action, resume, recent work, and only genuine job/cost state (none yet). */
+/** Today: one primary create action, resume, recent work, and only genuine job/cost state. */
 export function TodayPage() {
-   const recent = [...PROJECTS].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+   const projectsQ = useQuery({ queryKey: ['projects'], queryFn: api.projects });
+   const recent = projectsQ.data?.projects ?? [];
    const current = recent[0];
+   const [rawOpen, setRawOpen] = useState(false);
+
    return (
       <div className="flex h-full min-h-0 flex-col">
-         <PageHeader title="오늘" actions={<DemoBadge />} />
+         <PageHeader title="오늘" />
          <div className="min-h-0 flex-1 overflow-auto">
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-8 py-8">
                <section aria-labelledby="create-title" className="flex flex-col gap-4">
@@ -32,7 +35,10 @@ export function TodayPage() {
                            아이디어에서 시작
                         </Link>
                      </Button>
-                     <PendingAction label="촬영본에서 시작" milestone="M2" icon={Clapperboard} size="sm" />
+                     <Button size="sm" variant="outline" onClick={() => setRawOpen(true)}>
+                        <Clapperboard aria-hidden />
+                        촬영본에서 시작
+                     </Button>
                   </div>
                </section>
 
@@ -40,30 +46,48 @@ export function TodayPage() {
                   <h2 id="resume-title" className="text-section">
                      이어서 하기
                   </h2>
-                  <div className="grid grid-cols-[minmax(0,320px)_1fr] gap-5 rounded-card border border-border-subtle bg-surface-raised p-4">
-                     <MediaThumb src={current.thumb} ratio={current.ratio} alt={current.title} />
-                     <div className="flex min-w-0 flex-col gap-2">
-                        <div className="text-meta flex items-center gap-2 text-text-muted">
-                           <span>{MODE_LABELS[current.mode]}</span>·<span>{current.format}</span>
-                           <DemoBadge className="ml-auto" />
-                        </div>
-                        <h3 className="text-section truncate" title={current.title}>
-                           {current.title}
-                        </h3>
-                        <p className="text-body text-text-secondary">
-                           현재 단계 <span className="text-text-primary">{STAGE_LABELS[current.stage]}</span> · 다음 할 일{' '}
-                           <span className="text-text-primary">{current.nextStep}</span>
-                        </p>
-                        <div className="mt-auto">
-                           <Button asChild size="sm" variant="secondary">
-                              <Link to={`/projects/${current.id}/${current.stage}`}>
-                                 이어서 작업
-                                 <ArrowRight aria-hidden />
-                              </Link>
-                           </Button>
+                  {projectsQ.isError ? (
+                     <ServerError error={projectsQ.error} onRetry={() => projectsQ.refetch()} />
+                  ) : projectsQ.isPending ? null : !current ? (
+                     <div className="rounded-card border border-border-subtle">
+                        <EmptyState
+                           icon={FolderKanban}
+                           title="아직 프로젝트가 없습니다"
+                           description="아이디어를 프로젝트로 전환하거나 촬영본에서 시작하면 여기에 이어서 할 일이 나타납니다."
+                           className="py-10"
+                        />
+                     </div>
+                  ) : (
+                     <div className="grid grid-cols-[minmax(0,320px)_1fr] gap-5 rounded-card border border-border-subtle bg-surface-raised p-4">
+                        <MediaThumb src={current.coverAssetId ? assetThumbUrl(current.coverAssetId) : undefined} ratio="16/9" alt={current.title} />
+                        <div className="flex min-w-0 flex-col gap-2">
+                           <div className="text-meta flex items-center gap-2 text-text-muted">
+                              <span>{MODE_LABELS[current.mode]}</span>
+                              {current.format && <span>· {current.format}</span>}
+                           </div>
+                           <h3 className="text-section truncate" title={current.title}>
+                              {current.title}
+                           </h3>
+                           <p className="text-body text-text-secondary">
+                              현재 단계 <span className="text-text-primary">{STAGE_LABELS[current.stage]}</span>
+                              {current.nextStep && (
+                                 <>
+                                    {' · 다음 할 일 '}
+                                    <span className="text-text-primary">{current.nextStep}</span>
+                                 </>
+                              )}
+                           </p>
+                           <div className="mt-auto">
+                              <Button asChild size="sm" variant="secondary">
+                                 <Link to={`/projects/${current.id}/${current.stage}`}>
+                                    이어서 작업
+                                    <ArrowRight aria-hidden />
+                                 </Link>
+                              </Button>
+                           </div>
                         </div>
                      </div>
-                  </div>
+                  )}
                </section>
 
                <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
@@ -76,27 +100,32 @@ export function TodayPage() {
                            모두 보기
                         </Link>
                      </div>
-                     <ul className="flex flex-col">
-                        {recent.slice(1, 4).map((p) => (
-                           <li key={p.id}>
-                              <Link
-                                 to={`/projects/${p.id}/${p.stage}`}
-                                 className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 rounded-card px-2 py-2 outline-none hover:bg-surface-hover focus-visible:ring-3 focus-visible:ring-ring/50"
-                              >
-                                 <MediaThumb src={p.thumb} ratio={p.ratio} alt="" />
-                                 <span className="flex min-w-0 flex-col">
-                                    <span className="text-body truncate font-medium" title={p.title}>
-                                       {p.title}
+                     {recent.length <= 1 ? (
+                        <p className="text-body text-text-muted">{recent.length === 0 ? '프로젝트를 만들면 최근 순서로 표시됩니다.' : '다른 프로젝트가 없습니다.'}</p>
+                     ) : (
+                        <ul className="flex flex-col">
+                           {recent.slice(1, 4).map((p) => (
+                              <li key={p.id}>
+                                 <Link
+                                    to={`/projects/${p.id}/${p.stage}`}
+                                    className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 rounded-card px-2 py-2 outline-none hover:bg-surface-hover focus-visible:ring-3 focus-visible:ring-ring/50"
+                                 >
+                                    <MediaThumb src={p.coverAssetId ? assetThumbUrl(p.coverAssetId) : undefined} ratio="16/9" alt="" />
+                                    <span className="flex min-w-0 flex-col">
+                                       <span className="text-body truncate font-medium" title={p.title}>
+                                          {p.title}
+                                       </span>
+                                       <span className="text-meta truncate text-text-muted">
+                                          {STAGE_LABELS[p.stage]}
+                                          {p.nextStep ? ` · ${p.nextStep}` : ''}
+                                       </span>
                                     </span>
-                                    <span className="text-meta truncate text-text-muted">
-                                       {STAGE_LABELS[p.stage]} · {p.nextStep}
-                                    </span>
-                                 </span>
-                                 <span className="text-meta text-text-muted tabular-nums">{p.updatedAt}</span>
-                              </Link>
-                           </li>
-                        ))}
-                     </ul>
+                                    <span className="text-meta text-text-muted tabular-nums">{p.updatedAt.slice(0, 10)}</span>
+                                 </Link>
+                              </li>
+                           ))}
+                        </ul>
+                     )}
                   </section>
 
                   <div className="flex min-w-0 flex-col gap-4">
@@ -117,6 +146,7 @@ export function TodayPage() {
                </div>
             </div>
          </div>
+         <NewProjectDialog open={rawOpen} onOpenChange={setRawOpen} defaultMode="raw" />
       </div>
    );
 }
@@ -138,12 +168,7 @@ function RecentJobs() {
                <ServerError error={jobs.error} onRetry={() => jobs.refetch()} />
             </div>
          ) : jobs.isPending ? null : list.length === 0 ? (
-            <EmptyState
-               icon={ListChecks}
-               title="아직 실행된 작업이 없습니다"
-               description="가져오기·썸네일·렌더 작업이 실제 상태로 이곳에 표시됩니다."
-               className="py-8"
-            />
+            <EmptyState icon={ListChecks} title="아직 실행된 작업이 없습니다" description="가져오기·썸네일·렌더 작업이 실제 상태로 이곳에 표시됩니다." className="py-8" />
          ) : (
             <ul className="flex flex-col py-1">
                {list.map((j) => (

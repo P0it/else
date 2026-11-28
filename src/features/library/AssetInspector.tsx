@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { FileWarning, Link2, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
@@ -17,7 +18,6 @@ import {
 import { MediaFrame } from '@/patterns/MediaFrame';
 import { MediaThumb } from '@/patterns/MediaThumb';
 import { MetaList } from '@/patterns/MetaList';
-import { PendingAction } from '@/patterns/PendingAction';
 import { api, ApiError, assetMediaUrl, assetThumbUrl, type Asset } from '@/lib/api';
 import { formatBytes, formatDuration, nearestRatio } from '@/lib/format';
 
@@ -49,6 +49,47 @@ function Preview({ asset }: { asset: Asset }) {
       );
    }
    return <MediaThumb src={assetMediaUrl(asset.id)} ratio={ratio} alt={asset.name} fit="contain" />;
+}
+
+function LinkToProject({ assetId }: { assetId: string }) {
+   const qc = useQueryClient();
+   const projects = useQuery({ queryKey: ['projects'], queryFn: api.projects });
+   const [projectId, setProjectId] = useState<string>('');
+   const link = useMutation({
+      mutationFn: () => api.linkAsset(projectId, assetId),
+      onSuccess: (p) => {
+         qc.setQueryData(['project', p.id], p);
+         qc.invalidateQueries({ queryKey: ['projects'] });
+      },
+   });
+   const list = projects.data?.projects ?? [];
+   const linkedTo = list.filter((p) => p.assets.some((a) => a.id === assetId));
+   if (projects.isPending) return null;
+   if (list.length === 0) return <p className="text-meta text-text-muted">연결할 프로젝트가 없습니다.</p>;
+   return (
+      <div className="flex flex-col gap-1.5">
+         <div className="flex gap-2">
+            <Select value={projectId} onValueChange={setProjectId}>
+               <SelectTrigger aria-label="연결할 프로젝트" className="h-7 min-w-0 flex-1">
+                  <SelectValue placeholder="프로젝트 선택" />
+               </SelectTrigger>
+               <SelectContent>
+                  {list.map((p) => (
+                     <SelectItem key={p.id} value={p.id}>
+                        {p.title}
+                     </SelectItem>
+                  ))}
+               </SelectContent>
+            </Select>
+            <Button size="xs" variant="secondary" disabled={!projectId || link.isPending} onClick={() => link.mutate()}>
+               <Link2 aria-hidden />
+               프로젝트에 연결
+            </Button>
+         </div>
+         {link.isSuccess && <p className="text-meta text-success">연결했습니다.</p>}
+         {linkedTo.length > 0 && <p className="text-meta text-text-muted">연결됨: {linkedTo.map((p) => p.title).join(', ')}</p>}
+      </div>
+   );
 }
 
 export function AssetInspector({ asset, onRemoved }: { asset: Asset; onRemoved: () => void }) {
@@ -129,8 +170,8 @@ export function AssetInspector({ asset, onRemoved }: { asset: Asset; onRemoved: 
          />
 
          <div className="flex flex-col gap-2">
+            <LinkToProject assetId={asset.id} />
             <div className="flex flex-wrap gap-2">
-               <PendingAction label="프로젝트에 연결" milestone="M2" icon={Link2} />
                <Button size="xs" variant="outline" onClick={() => setConfirmRemove(true)}>
                   <Trash2 aria-hidden />
                   라이브러리에서 제거

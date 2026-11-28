@@ -22,6 +22,8 @@ export function fakeApi(routes: Routes) {
 export const EMPTY_API: Routes = {
    'GET /api/jobs': { jobs: [] },
    'GET /api/assets': { assets: [] },
+   'GET /api/ideas': { ideas: [] },
+   'GET /api/projects': { projects: [] },
    'GET /api/settings': { workspace: 'D:\\else-workspace', approvedRoots: [], warnings: [] },
    'GET /api/tools': { ffmpeg: { status: 'missing' }, ffprobe: { status: 'missing' }, claude: { status: 'missing' }, checkedAt: '' },
 };

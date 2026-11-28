@@ -1,4 +1,4 @@
-import type { Idea, IdeaLane } from './types';
+import type { Idea } from './types';
 
 // All sources point at example.com: these are demo placeholders, not observed real-world data.
 const src = (id: string, title: string, path: string, observedAt: string, metric?: Idea['sources'][number]['metric']) => ({
@@ -166,20 +166,4 @@ export const IDEAS: Idea[] = [
    },
 ];
 
-export const LANE_LABELS: Record<IdeaLane, string> = {
-   trend: '트렌드 영감',
-   original: '오리지널',
-   experimental: '실험',
-};
-
-export const MEDIUM_LABELS: Record<Idea['medium'], string> = {
-   short: '숏폼',
-   long: '롱폼',
-   vertical: '세로',
-};
-
-export const IDEA_STATUS_LABELS: Record<Idea['status'], string> = {
-   new: '새 아이디어',
-   saved: '저장됨',
-   rejected: '보류',
-};
+export { LANE_LABELS, MEDIUM_LABELS, IDEA_STATUS_LABELS } from '@/features/labels';

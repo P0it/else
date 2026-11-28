@@ -1,45 +1,63 @@
 import { Link, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, FileOutput, FolderSearch } from 'lucide-react';
 import { Button } from '@/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { PageHeader } from '@/layouts/PageHeader';
 import { PROJECT_STAGE_TABS, WorkspaceTabList, WorkspaceTabPanel, WorkspaceTabs } from '@/layouts/WorkspaceTabs';
-import { DemoBadge } from '@/patterns/DemoBadge';
 import { EmptyState } from '@/patterns/EmptyState';
 import { PendingAction } from '@/patterns/PendingAction';
-import { getProject } from '@/features/fixtures';
+import { ServerError } from '@/patterns/ServerError';
+import { api, ApiError, type ProjectStage } from '@/lib/api';
+import { STAGE_LABELS } from '@/features/labels';
 import { BriefStage } from '@/features/project/stages/BriefStage';
 import { ScriptStage } from '@/features/project/stages/ScriptStage';
 import { StoryboardStage } from '@/features/project/stages/StoryboardStage';
 import { ProductionStage } from '@/features/project/stages/ProductionStage';
 import { DeferredStage } from '@/features/project/stages/DeferredStage';
-import type { ProjectStage } from '@/domain/types';
 
 const STAGES = PROJECT_STAGE_TABS.map((t) => t.value) as ProjectStage[];
 
 /** Artifact-first project workspace: the stage artifact is the center; no chat column. */
 export function ProjectWorkspace() {
-   const { projectId, stage: stageParam } = useParams();
+   const { projectId = '', stage: stageParam } = useParams();
    const navigate = useNavigate();
-   const project = getProject(projectId);
+   const qc = useQueryClient();
+   const q = useQuery({ queryKey: ['project', projectId], queryFn: () => api.project(projectId), retry: false });
+   const setStage = useMutation({
+      mutationFn: (stage: ProjectStage) => api.updateProject(projectId, { stage }),
+      onSuccess: (p) => {
+         qc.setQueryData(['project', projectId], p);
+         qc.invalidateQueries({ queryKey: ['projects'] });
+      },
+   });
 
-   if (!project) {
+   if (q.isError) {
+      const notFound = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 400);
       return (
          <div className="flex h-full flex-col">
             <PageHeader title="프로젝트" />
-            <EmptyState
-               icon={FolderSearch}
-               title="프로젝트를 찾을 수 없습니다"
-               description="주소가 바뀌었거나 데모 데이터에 없는 프로젝트입니다."
-               action={
-                  <Button asChild size="sm" variant="secondary">
-                     <Link to="/projects">프로젝트 목록</Link>
-                  </Button>
-               }
-            />
+            {notFound ? (
+               <EmptyState
+                  icon={FolderSearch}
+                  title="프로젝트를 찾을 수 없습니다"
+                  description="삭제되었거나 주소가 잘못되었습니다."
+                  action={
+                     <Button asChild size="sm" variant="secondary">
+                        <Link to="/projects">프로젝트 목록</Link>
+                     </Button>
+                  }
+               />
+            ) : (
+               <div className="p-6">
+                  <ServerError error={q.error} onRetry={() => q.refetch()} />
+               </div>
+            )}
          </div>
       );
    }
-
+   const project = q.data;
+   if (!project) return null;
    const stage: ProjectStage = STAGES.includes(stageParam as ProjectStage) ? (stageParam as ProjectStage) : project.stage;
 
    return (
@@ -56,8 +74,20 @@ export function ProjectWorkspace() {
             }
             actions={
                <>
+                  <Select value={project.stage} onValueChange={(v) => setStage.mutate(v as ProjectStage)}>
+                     <SelectTrigger aria-label="진행 단계" className="text-body h-7 w-auto gap-1.5">
+                        <span className="text-text-muted">진행</span>
+                        <SelectValue />
+                     </SelectTrigger>
+                     <SelectContent>
+                        {STAGES.map((s) => (
+                           <SelectItem key={s} value={s}>
+                              {STAGE_LABELS[s]}
+                           </SelectItem>
+                        ))}
+                     </SelectContent>
+                  </Select>
                   <PendingAction label="내보내기" milestone="M3" icon={FileOutput} />
-                  <DemoBadge />
                </>
             }
             options={<WorkspaceTabList tabs={PROJECT_STAGE_TABS} label="작업 단계" />}

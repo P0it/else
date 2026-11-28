@@ -91,19 +91,7 @@ export const PROJECTS: Project[] = [
    },
 ];
 
-export const STAGE_LABELS: Record<Project['stage'], string> = {
-   brief: '브리프',
-   script: '스크립트',
-   storyboard: '스토리보드',
-   production: '제작',
-   edit: '편집',
-   review: '리뷰',
-};
-
-export const MODE_LABELS: Record<Project['mode'], string> = {
-   idea: '아이디어 → 영상',
-   raw: '촬영본 → 편집',
-};
+export { STAGE_LABELS, MODE_LABELS } from '@/features/labels';
 
 export function getProject(id: string | undefined) {
    return PROJECTS.find((p) => p.id === id);

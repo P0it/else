@@ -87,6 +87,87 @@ export type Asset = {
 };
 export type ImportResult = { jobId: string; accepted: number; rejected: { path: string; code: string }[] };
 
+export type IdeaLane = 'trend' | 'original' | 'experimental';
+export type IdeaMedium = 'short' | 'long' | 'vertical';
+export type IdeaStatus = 'new' | 'saved' | 'rejected';
+export type Source = {
+   id: string;
+   title: string;
+   url: string;
+   observedAt: string;
+   provenance: string;
+   metric: { label: string; value: number | null; unit: string | null; denominator: string | null } | null;
+};
+export type Idea = {
+   id: string;
+   title: string;
+   lane: IdeaLane;
+   medium: IdeaMedium;
+   status: IdeaStatus;
+   pinned: boolean;
+   why: string;
+   signal: string | null;
+   audienceHypothesis: string | null;
+   commercialEvidence: string | null;
+   originality: string;
+   alternatives: string[];
+   tags: string[];
+   coverAssetId: string | null;
+   projectId: string | null;
+   sources: Source[];
+   createdAt: string;
+   updatedAt: string;
+};
+export type IdeaPatch = Partial<Omit<Idea, 'id' | 'sources' | 'projectId' | 'createdAt' | 'updatedAt'>>;
+export type NewSource = { title: string; url: string; observedAt: string; provenance: string; metric?: { label: string; value?: number | null; unit?: string; denominator?: string } };
+
+export type ProjectStage = 'brief' | 'script' | 'storyboard' | 'production' | 'edit' | 'review';
+export type ProjectMode = 'idea' | 'raw';
+export type Brief = Partial<Record<'audience' | 'format' | 'length' | 'language' | 'mood' | 'budget' | 'boundaries', string>>;
+export type Hook = { id: 'A' | 'B' | 'C'; text: string };
+export type Project = {
+   id: string;
+   title: string;
+   mode: ProjectMode;
+   stage: ProjectStage;
+   format: string;
+   language: string;
+   nextStep: string;
+   brief: Brief;
+   hooks: Hook[];
+   coverAssetId: string | null;
+   ideaId: string | null;
+   assets: { id: string; role: string }[];
+   shotCount: number;
+   createdAt: string;
+   updatedAt: string;
+};
+export type ProjectPatch = Partial<Pick<Project, 'title' | 'stage' | 'format' | 'language' | 'nextStep' | 'brief' | 'hooks' | 'coverAssetId'>>;
+export type ScriptVersion = { id: string; projectId: string; parentId: string | null; number: number; label: string; text: string; note: string; approved: boolean; createdAt: string };
+export type ShotSourceType = 'A-roll' | 'B-roll' | '생성형' | '화면 녹화';
+export type ShotStatus = 'planned' | 'ready' | 'waiting' | 'imported' | 'approved' | 'failed';
+export type Candidate = { id: string; assetId: string | null; provider: string; mode: 'manual' | 'adapter'; prompt: string; cost: { amount: number; currency: string } | null; note: string; createdAt: string };
+export type Shot = {
+   id: string;
+   projectId: string;
+   position: number;
+   title: string;
+   purpose: string;
+   durationSec: number;
+   framing: string;
+   motion: string;
+   lighting: string;
+   audio: string;
+   sourceType: ShotSourceType;
+   references: string[];
+   prompt: string;
+   status: ShotStatus;
+   approvedCandidateId: string | null;
+   candidates: Candidate[];
+   updatedAt: string;
+};
+export type ShotPatch = Partial<Pick<Shot, 'title' | 'purpose' | 'durationSec' | 'framing' | 'motion' | 'lighting' | 'audio' | 'sourceType' | 'references' | 'prompt' | 'status'>>;
+
 export const api = {
    settings: () => request<Settings>('GET', '/api/settings'),
    addRoot: (path: string) => request<{ approvedRoots: string[] }>('POST', '/api/settings/roots', { path }),
@@ -102,6 +183,33 @@ export const api = {
    removeAsset: (id: string) => request<{ ok: true; originalKept: string }>('DELETE', `/api/assets/${id}`),
    cancelJob: (id: string) => request<JobDetail>('POST', `/api/jobs/${id}/cancel`, {}),
    retryJob: (id: string) => request<JobDetail>('POST', `/api/jobs/${id}/retry`, {}),
+
+   ideas: () => request<{ ideas: Idea[] }>('GET', '/api/ideas'),
+   createIdea: (input: IdeaPatch & { title: string; lane: IdeaLane }) => request<Idea>('POST', '/api/ideas', input),
+   updateIdea: (id: string, patch: IdeaPatch) => request<Idea>('PATCH', `/api/ideas/${id}`, patch),
+   deleteIdea: (id: string) => request<{ ok: true }>('DELETE', `/api/ideas/${id}`),
+   addSource: (ideaId: string, s: NewSource) => request<Source>('POST', `/api/ideas/${ideaId}/sources`, s),
+   deleteSource: (id: string) => request<{ ok: true }>('DELETE', `/api/sources/${id}`),
+   promoteIdea: (id: string, mode: ProjectMode) => request<Project>('POST', `/api/ideas/${id}/promote`, { mode }),
+
+   projects: () => request<{ projects: Project[] }>('GET', '/api/projects'),
+   project: (id: string) => request<Project>('GET', `/api/projects/${id}`),
+   createProject: (input: { title: string; mode: ProjectMode }) => request<Project>('POST', '/api/projects', input),
+   updateProject: (id: string, patch: ProjectPatch) => request<Project>('PATCH', `/api/projects/${id}`, patch),
+   linkAsset: (projectId: string, assetId: string, role?: string) => request<Project>('POST', `/api/projects/${projectId}/assets`, { assetId, role }),
+   unlinkAsset: (projectId: string, assetId: string) => request<{ ok: true }>('DELETE', `/api/projects/${projectId}/assets/${assetId}`),
+
+   scripts: (projectId: string) => request<{ versions: ScriptVersion[] }>('GET', `/api/projects/${projectId}/scripts`),
+   createScript: (projectId: string, input: { text: string; note?: string; parentId?: string }) => request<ScriptVersion>('POST', `/api/projects/${projectId}/scripts`, input),
+   approveScript: (id: string) => request<ScriptVersion>('POST', `/api/scripts/${id}/approve`, {}),
+
+   shots: (projectId: string) => request<{ shots: Shot[] }>('GET', `/api/projects/${projectId}/shots`),
+   createShot: (projectId: string, input: ShotPatch & { title: string }) => request<Shot>('POST', `/api/projects/${projectId}/shots`, input),
+   updateShot: (id: string, patch: ShotPatch) => request<Shot>('PATCH', `/api/shots/${id}`, patch),
+   deleteShot: (id: string) => request<{ ok: true }>('DELETE', `/api/shots/${id}`),
+   reorderShots: (projectId: string, ids: string[]) => request<{ shots: Shot[] }>('POST', `/api/projects/${projectId}/shots/reorder`, { ids }),
+   addCandidate: (shotId: string, input: { provider: string; prompt?: string; assetId?: string | null; note?: string }) => request<Candidate>('POST', `/api/shots/${shotId}/candidates`, input),
+   approveCandidate: (shotId: string, candidateId: string) => request<Shot>('POST', `/api/shots/${shotId}/approve`, { candidateId }),
 };
 
 export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];
