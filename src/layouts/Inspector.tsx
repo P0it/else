@@ -25,7 +25,8 @@ export function Inspector({ open, onOpenChange, title, description, children, cl
    // Drawer opened programmatically has no Radix trigger; remember what had focus so Escape/close returns there.
    // Captured during the render that opens it — before any child effect moves focus into the dialog.
    const returnFocus = useRef<HTMLElement | null>(null);
-   const wasOpen = useRef(open);
+   // starts false so an inspector that mounts already open (rendered only once something is selected) still records the opener
+   const wasOpen = useRef(false);
    if (open && !wasOpen.current && !asPanel && typeof document !== 'undefined') {
       returnFocus.current = document.activeElement as HTMLElement | null;
    }

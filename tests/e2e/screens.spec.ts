@@ -1,9 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { hasHorizontalOverflow, open, pinAssets, pinJobs, waitForImages } from './helpers';
+import { hasHorizontalOverflow, open, pinAssets, pinCreative, pinJobs, waitForImages } from './helpers';
 
 test.use({ reducedMotion: 'reduce' });
 
+// All screens are on the real API since M2c. Visual tests pin the API to the M1b demo fixtures so
+// screenshots stay deterministic; real persistence is covered by m2b.spec / m2c.spec.
 const SCREENS = [
    ['today', '/today'],
    ['radar', '/radar'],
@@ -15,12 +17,17 @@ const SCREENS = [
 ] as const;
 const LIGHT = new Set(['today', 'storyboard', 'library']);
 
+async function pinAll(page: Page) {
+   await pinJobs(page);
+   await pinAssets(page);
+   await pinCreative(page);
+}
+
 for (const [name, path] of SCREENS) {
    for (const theme of ['dark', 'light'] as const) {
       if (theme === 'light' && !LIGHT.has(name)) continue;
       test(`screen ${name} ${theme}`, async ({ page }) => {
-         await pinJobs(page);
-         await pinAssets(page);
+         await pinAll(page);
          await open(page, `${path}?theme=${theme}`);
          await waitForImages(page);
          await page.mouse.move(5, 5);
@@ -30,6 +37,7 @@ for (const [name, path] of SCREENS) {
    }
 
    test(`axe: ${name} has no serious/critical violations`, async ({ page }) => {
+      await pinAll(page);
       await open(page, path);
       await waitForImages(page);
       const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -40,17 +48,8 @@ for (const [name, path] of SCREENS) {
    });
 }
 
-// Library is backed by the real local API since M2b; the other screens still show fixture data.
-const FIXTURE_SCREENS = SCREENS.filter(([name]) => name !== 'library');
-
-test('every screen still on fixture data carries a visible Demo marker', async ({ page }) => {
-   for (const [, path] of FIXTURE_SCREENS) {
-      await open(page, path);
-      await expect(page.getByLabel('데모 데이터').first()).toBeVisible();
-   }
-});
-
 test('radar: keyboard selects a card; inspector panel at 1440, drawer at 1280 that returns focus on Escape', async ({ page }, info) => {
+   await pinAll(page);
    await open(page, '/radar');
    const card = page.getByRole('button', { name: /새벽 시장 사람들의 첫 마디/ });
    await card.focus();
@@ -67,21 +66,23 @@ test('radar: keyboard selects a card; inspector panel at 1440, drawer at 1280 th
 });
 
 test('storyboard: a shot can be reordered with the keyboard', async ({ page }) => {
+   await pinAll(page);
    await open(page, '/projects/rain-city/storyboard');
    const ids = () => page.locator('[data-slot="shot-card"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shot-id')));
    expect((await ids()).slice(0, 2)).toEqual(['rc-01', 'rc-02']);
    await page.getByRole('button', { name: 'Shot 01 아래로 이동' }).focus();
    await page.keyboard.press('Enter');
-   expect((await ids()).slice(0, 2)).toEqual(['rc-02', 'rc-01']);
+   await expect.poll(async () => (await ids()).slice(0, 2)).toEqual(['rc-02', 'rc-01']);
 });
 
 test('pending controls are focusable, explain themselves, and do nothing', async ({ page }) => {
-   await open(page, '/projects');
-   const btn = page.getByRole('button', { name: /새 프로젝트/ }).first();
+   await pinAll(page);
+   await open(page, '/projects/rain-city/storyboard');
+   const btn = page.getByRole('button', { name: /내보내기/ }).first();
    await btn.focus();
    await expect(btn).toHaveAttribute('aria-disabled', 'true');
-   await expect(btn).toHaveAccessibleName('새 프로젝트 M2에서 연결 예정');
-   await expect(page.getByRole('tooltip')).toContainText('M2에서 연결 예정');
+   await expect(btn).toHaveAccessibleName('내보내기 M3에서 연결 예정');
+   await expect(page.getByRole('tooltip')).toContainText('M3에서 연결 예정');
    const before = page.url();
    await page.keyboard.press('Enter');
    expect(page.url()).toBe(before);

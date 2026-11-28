@@ -52,3 +52,11 @@ it('every fixture record is marked demo', async () => {
    const f = await import('@/features/fixtures');
    for (const list of [f.PROJECTS, f.IDEAS, f.SHOTS, f.ASSETS]) for (const r of list) expect(r.demo).toBe(true);
 });
+
+it('MediaThumb falls back to the no-preview state when the image fails to load', () => {
+   render(<MediaThumb ratio="16/9" alt="표지" src="/api/assets/x/thumb" />);
+   const img = screen.getByRole('img', { name: '표지' });
+   fireEvent.error(img);
+   expect(screen.queryByRole('img', { name: '표지' })).toBeNull();
+   expect(screen.getByText('미리보기 없음')).toBeInTheDocument();
+});

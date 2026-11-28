@@ -99,9 +99,115 @@ export async function pinAssets(page: Page) {
       (url) => /^\/api\/assets\/[^/]+\/(thumb|media)$/.test(url.pathname),
       (route) => {
          const [, , , id, what] = new URL(route.request().url()).pathname.split('/');
+         // 'demo-<name>' ids are covers/candidates of pinned creative fixtures → public/demo-media/<name>.jpg
+         if (id.startsWith('demo-')) return route.fulfill({ path: `public/demo-media/${id.slice(5)}.jpg` });
          const a = byId.get(id);
          const src = what === 'media' ? (a?.src ?? a?.thumb) : a?.thumb;
          return src ? route.fulfill({ path: `public${src}` }) : route.fulfill({ status: 404 });
+      }
+   );
+}
+
+const demoId = (thumb?: string) => (thumb ? `demo-${thumb.split('/').pop()!.replace('.jpg', '')}` : null);
+
+/**
+ * Pin ideas / projects / scripts / shots to the M1b demo fixtures (as API DTOs) for deterministic screenshots.
+ * Reorder is answered statefully so keyboard reordering can be exercised without touching the real server.
+ */
+export async function pinCreative(page: Page) {
+   const f = await import('../../src/features/fixtures');
+   const { SCRIPTS } = await import('../../src/features/fixtures/scripts');
+   const T = '2026-11-27T09:00:00.000Z';
+   const ideas = f.IDEAS.map((i) => ({
+      id: i.id,
+      title: i.title,
+      lane: i.lane,
+      medium: i.medium,
+      status: i.status,
+      pinned: i.pinned,
+      why: i.whyInteresting,
+      signal: i.signal ?? null,
+      audienceHypothesis: i.audienceHypothesis ?? null,
+      commercialEvidence: i.commercialEvidence ?? null,
+      originality: i.originality,
+      alternatives: i.alternatives,
+      tags: i.tags,
+      coverAssetId: demoId(i.thumb),
+      projectId: null,
+      sources: i.sources.map((s) => ({ id: s.id, title: s.title, url: s.url, observedAt: s.observedAt, provenance: s.provenance, metric: s.metric ? { label: s.metric.label, value: s.metric.value ?? null, unit: s.metric.unit ?? null, denominator: s.metric.denominator ?? null } : null })),
+      createdAt: T,
+      updatedAt: T,
+   }));
+   const shotsOf = (projectId: string) =>
+      f.shotsFor(projectId).map((s, i) => ({
+         id: s.id,
+         projectId,
+         position: i,
+         title: s.title,
+         purpose: s.purpose,
+         durationSec: s.durationSec,
+         framing: s.framing,
+         motion: s.motion,
+         lighting: s.lighting,
+         audio: s.audio,
+         sourceType: s.sourceType,
+         references: s.references,
+         prompt: s.prompt,
+         status: s.status,
+         approvedCandidateId: s.approvedCandidateId ?? null,
+         candidates: (s.candidates.length ? s.candidates : s.thumb ? [{ id: `${s.id}-take`, provider: '촬영본', mode: 'manual' as const, thumb: s.thumb, prompt: s.prompt }] : []).map((c) => ({
+            id: c.id,
+            assetId: demoId(c.thumb),
+            provider: c.provider,
+            mode: c.mode,
+            prompt: c.prompt,
+            cost: null,
+            note: c.note ?? '',
+            createdAt: T,
+         })),
+         updatedAt: T,
+      }));
+   const projects = f.PROJECTS.map((p) => ({
+      id: p.id,
+      title: p.title,
+      mode: p.mode,
+      stage: p.stage,
+      format: p.format,
+      language: p.language,
+      nextStep: p.nextStep,
+      brief: p.brief,
+      hooks: SCRIPTS[p.id]?.hooks ?? [],
+      coverAssetId: demoId(p.thumb),
+      ideaId: null,
+      assets: [],
+      shotCount: f.shotsFor(p.id).length,
+      createdAt: T,
+      updatedAt: `${p.updatedAt}T09:00:00.000Z`,
+   }));
+   const shotState = new Map(projects.map((p) => [p.id, shotsOf(p.id)]));
+   const json = (route: import('@playwright/test').Route, body: unknown) => route.fulfill({ json: body });
+
+   await page.route((u) => u.pathname === '/api/ideas', (r) => json(r, { ideas }));
+   await page.route((u) => u.pathname === '/api/projects', (r) => json(r, { projects }));
+   await page.route(
+      (u) => /^\/api\/projects\/[^/]+(\/(shots|scripts)(\/reorder)?)?$/.test(u.pathname),
+      (route) => {
+         const parts = new URL(route.request().url()).pathname.split('/');
+         const id = parts[3];
+         const p = projects.find((x) => x.id === id);
+         if (!p) return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } });
+         if (parts[4] === 'shots' && parts[5] === 'reorder') {
+            const ids = (route.request().postDataJSON() as { ids: string[] }).ids;
+            const cur = shotState.get(id)!;
+            shotState.set(id, ids.map((sid) => cur.find((s) => s.id === sid)!));
+            return json(route, { shots: shotState.get(id) });
+         }
+         if (parts[4] === 'shots') return json(route, { shots: shotState.get(id) });
+         if (parts[4] === 'scripts')
+            return json(route, {
+               versions: [...(SCRIPTS[id]?.versions ?? [])].reverse().map((v, i, all) => ({ id: `${id}-${v.id}`, projectId: id, parentId: null, number: all.length - i, label: v.label, text: v.text, note: v.note, approved: v.approved, createdAt: T })),
+            });
+         return json(route, p);
       }
    );
 }

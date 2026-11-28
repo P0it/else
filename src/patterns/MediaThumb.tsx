@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AudioLines, FileWarning, Hourglass, ImageOff } from 'lucide-react';
 import { MediaFrame, type MediaRatio } from '@/patterns/MediaFrame';
 import { cn } from '@/lib/cn';
@@ -24,6 +25,9 @@ export function MediaThumb({
    fit?: 'cover' | 'contain';
    className?: string;
 }) {
+   // A thumbnail URL that fails to load (deleted cache file, 404) falls back to the no-preview state, never a broken image.
+   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+   const usable = src && src !== failedSrc ? src : undefined;
    return (
       <MediaFrame ratio={ratio} className={className}>
          {status === 'missing' ? (
@@ -31,16 +35,17 @@ export function MediaThumb({
                <FileWarning className="size-5 text-warning" aria-hidden />
                <span className="text-meta">파일 없음</span>
             </div>
-         ) : kind === 'audio' && !src ? (
+         ) : kind === 'audio' && !usable ? (
             <div className="absolute inset-0 flex items-center justify-center text-text-muted">
                <AudioLines className="size-6" aria-hidden />
                <span className="sr-only">{alt}</span>
             </div>
-         ) : src ? (
+         ) : usable ? (
             <img
-               src={src}
+               src={usable}
                alt={alt}
                loading="lazy"
+               onError={() => setFailedSrc(usable)}
                className={cn('absolute inset-0 size-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
             />
          ) : (
