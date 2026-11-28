@@ -72,7 +72,7 @@ export function GalleryPage() {
                      <li key={s.id}>
                         <a
                            href={`#${s.id}`}
-                           className="text-body block rounded-control px-2 py-1.5 text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                           className="text-body block rounded-control px-2 py-1.5 text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                            {s.label}
                         </a>

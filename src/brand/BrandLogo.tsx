@@ -67,7 +67,7 @@ export function BrandLogo({
             aria-label="else. 홈"
             data-size={size ?? 'md'}
             data-variant={variant}
-            className={cn(classes, 'rounded-control outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50')}
+            className={cn(classes, 'rounded-control outline-none focus-visible:ring-3 focus-visible:ring-ring/50')}
             style={style}
          >
             {inner}
