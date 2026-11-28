@@ -44,9 +44,9 @@ export function MediaThumb({
                className={cn('absolute inset-0 size-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
             />
          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-text-muted">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-text-muted">
                <ImageOff className="size-5" aria-hidden />
-               <span className="sr-only">{alt} — 미리보기 없음</span>
+               <span className="text-meta">미리보기 없음</span>
             </div>
          )}
          {status === 'processing' && (

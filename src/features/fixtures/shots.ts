@@ -70,7 +70,7 @@ export const SHOTS: Shot[] = [
       title: '고가도로 아래 물웅덩이',
       purpose: '반사로 도시 전체를 한 프레임에',
       durationSec: 6,
-      framing: '클로즈업 → 틸트 업',
+      framing: '클로즈업',
       motion: '틸트 업',
       lighting: '네온 반사',
       audio: '물방울',

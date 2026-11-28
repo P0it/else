@@ -6,6 +6,7 @@ import { GalleryPage } from '@/features/gallery/GalleryPage';
 import { RadarPage } from '@/features/radar/RadarPage';
 import { TodayPage } from '@/features/today/TodayPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
+import { ProjectWorkspace } from '@/features/project/ProjectWorkspace';
 
 const SCREENS: Record<string, React.ReactElement> = {
    '/today': <TodayPage />,
@@ -28,6 +29,8 @@ export const routes: RouteObject[] = [
       children: [
          { index: true, element: <Navigate to="/today" replace /> },
          ...NAV_ITEMS.map((n) => ({ path: n.to, element: SCREENS[n.to] ?? <StubPage title={n.label} /> })),
+         { path: '/projects/:projectId', element: <ProjectWorkspace /> },
+         { path: '/projects/:projectId/:stage', element: <ProjectWorkspace /> },
          { path: '/gallery/*', element: <GalleryPage /> },
       ],
    },

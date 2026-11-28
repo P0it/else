@@ -18,7 +18,7 @@ export function CandidateStrip({
    label: string;
 }) {
    return (
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-3">
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] gap-3">
          {candidates.map((c) => {
             const selected = c.id === selectedId;
             const approved = c.id === approvedId;
@@ -35,7 +35,7 @@ export function CandidateStrip({
                      selected && 'border-accent-primary bg-surface-selected'
                   )}
                >
-                  <MediaThumb src={c.thumb} ratio="9/16" alt={`${c.provider} 후보`} className="max-h-56" fit="cover" />
+                  <MediaThumb src={c.thumb} ratio="9/16" alt={`${c.provider} 후보`} />
                   <span className="flex items-center justify-between gap-2">
                      <span className="text-body truncate font-medium">{c.provider}</span>
                      {approved && (
