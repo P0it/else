@@ -12,6 +12,8 @@ import { registerJobRoutes } from './routes/jobs';
 import { registerAssetRoutes } from './routes/assets';
 import { createAssetRepo } from './assets/repo';
 import { importAssetsHandler } from './jobs/handlers/import-assets';
+import { registerCreativeRoutes } from './routes/creative';
+import { createCreativeRepo } from './creative/repo';
 
 export type AppOptions = {
    workspace: string;
@@ -22,7 +24,7 @@ export type AppOptions = {
    toolsEnv?: NodeJS.ProcessEnv;
 };
 
-export const VERSION = '0.3.0-m2b';
+export const VERSION = '0.4.0-m2c';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -62,5 +64,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerSettingsRoutes(app, ctx);
    registerJobRoutes(app, queue);
    registerAssetRoutes(app, ctx, assets, queue);
+   registerCreativeRoutes(app, createCreativeRepo(db), assets);
    return app;
 }
