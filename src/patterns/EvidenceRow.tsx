@@ -21,11 +21,11 @@ export function EvidenceRow({
 }) {
    const known = value !== undefined && value !== '';
    return (
-      <div className="flex flex-col gap-0.5 py-2">
-         <div className="flex items-baseline justify-between gap-3">
-            <span className="text-meta shrink-0 text-text-muted">{label}</span>
+      <div className="grid grid-cols-[96px_1fr] items-baseline gap-3 py-2">
+         <span className="text-meta text-text-muted">{label}</span>
+         <div className="flex min-w-0 flex-col gap-0.5">
             {known ? (
-               <span className="text-body min-w-0 text-right text-text-primary">
+               <span className="text-body break-words text-text-primary">
                   {value}
                   {unit && <span className="text-text-secondary"> {unit}</span>}
                   {denominator && <span className="text-text-muted"> / {denominator}</span>}
@@ -36,12 +36,10 @@ export function EvidenceRow({
                   알 수 없음
                </span>
             )}
+            {(observedAt || provenance) && (
+               <span className="text-meta text-text-muted">{[observedAt && `관찰 ${observedAt}`, provenance].filter(Boolean).join(' · ')}</span>
+            )}
          </div>
-         {(observedAt || provenance) && (
-            <span className="text-meta text-text-muted">
-               {[observedAt && `관찰 ${observedAt}`, provenance].filter(Boolean).join(' · ')}
-            </span>
-         )}
       </div>
    );
 }
