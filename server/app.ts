@@ -6,6 +6,9 @@ import { loadSettings } from './settings';
 import { createToolsCache } from './tools';
 import { registerSettingsRoutes } from './routes/settings';
 import type { AppContext } from './context';
+import { createJobQueue } from './jobs/queue';
+import { selftestHandler } from './jobs/handlers/selftest';
+import { registerJobRoutes } from './routes/jobs';
 
 export type AppOptions = {
    workspace: string;
@@ -34,12 +37,21 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       tools: createToolsCache({ env: opts.toolsEnv ?? process.env }),
    };
 
-   app.addHook('onClose', async () => db.close());
+   const queue = createJobQueue(db, { 'tools.selftest': selftestHandler(opts.toolsEnv ?? process.env) });
+   const interrupted = queue.recoverInterrupted();
+   if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
+   queue.start();
+
+   app.addHook('onClose', async () => {
+      queue.abortAll();
+      db.close();
+   });
 
    app.get('/api/health', async () => ({ ok: true, version: VERSION }));
    // Lightweight state-changing endpoint used to verify the Origin guard end-to-end.
    app.post('/api/health/ping', async () => ({ ok: true }));
 
    registerSettingsRoutes(app, ctx);
+   registerJobRoutes(app, queue);
    return app;
 }
