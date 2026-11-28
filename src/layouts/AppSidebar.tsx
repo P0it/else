@@ -26,7 +26,7 @@ export function AppSidebar() {
    const isActive = (to: string) => pathname === to || pathname.startsWith(to + '/');
 
    return (
-      <Sidebar collapsible="icon">
+      <Sidebar collapsible="icon" className="[&_[data-sidebar=sidebar]]:bg-surface-sidebar">
          <SidebarHeader className="h-(--header-row) justify-center px-3 group-data-[collapsible=icon]:px-2">
             <BrandLogo href="/today" size={collapsed ? 'sm' : 'md'} variant="signature" />
          </SidebarHeader>

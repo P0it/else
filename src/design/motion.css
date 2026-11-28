@@ -1,9 +1,12 @@
-/* else/ui motion: durations/easings live in tokens.css (SCALE). Reduced motion disables transitions globally. */
+/* else/ui motion: durations/easings live in tokens.css (SCALE).
+   Reduced motion removes transitions entirely. Note: the common "transition-duration: 0.01ms" snippet is
+   harmful here — transition-property defaults to `all`, so it would START an all-property transition on
+   every element and theme switches leave inherited text colors stale (caught by tests/e2e/shell.spec.ts). */
 @media (prefers-reduced-motion: reduce) {
    *,
    *::before,
    *::after {
-      transition-duration: 0.01ms !important;
+      transition: none !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       scroll-behavior: auto !important;

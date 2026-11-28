@@ -13,7 +13,7 @@ export function AppShell({ children }: { children: ReactNode }) {
          style={{ '--sidebar-width': 'var(--shell-sidebar-width)', '--sidebar-width-icon': 'var(--shell-sidebar-width-icon)' } as React.CSSProperties}
       >
          <AppSidebar />
-         <div className="h-svh w-full min-w-0 overflow-hidden bg-canvas p-2 pl-0">
+         <div className="h-svh w-full min-w-0 overflow-hidden bg-surface-sidebar p-2 pl-0">
             <main
                id="main"
                className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface"

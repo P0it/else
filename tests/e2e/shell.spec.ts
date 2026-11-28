@@ -56,3 +56,38 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(page).toHaveScreenshot(`shell-today-${theme}.png`);
    });
 }
+
+for (const theme of ['dark', 'light'] as const) {
+   test(`sidebar and shell gutter use --surface-sidebar and differ from the content surface (${theme})`, async ({ page }) => {
+      await open(page, `/today?theme=${theme}`);
+      const c = await page.evaluate(() => {
+         const probe = document.createElement('div');
+         probe.style.background = 'var(--surface-sidebar)';
+         document.body.appendChild(probe);
+         const token = getComputedStyle(probe).backgroundColor;
+         probe.remove();
+         return {
+            token,
+            sidebar: getComputedStyle(document.querySelector('[data-sidebar="sidebar"]')!).backgroundColor,
+            gutter: getComputedStyle(document.querySelector('#main')!.parentElement!).backgroundColor,
+            main: getComputedStyle(document.querySelector('#main')!).backgroundColor,
+         };
+      });
+      expect(c.sidebar).toBe(c.token);
+      expect(c.gutter).toBe(c.token);
+      expect(c.main).not.toBe(c.token);
+   });
+}
+
+test('reduced motion: theme switch applies inherited text color immediately (no stuck transitions)', async ({ page }) => {
+   await page.emulateMedia({ reducedMotion: 'reduce' });
+   await page.goto('/gallery?theme=light', { waitUntil: 'domcontentloaded' });
+   await page.locator('#brand-title').waitFor();
+   const c = await page.evaluate(() => ({
+      heading: getComputedStyle(document.querySelector('#brand-title')!).color,
+      body: getComputedStyle(document.body).color,
+      prop: getComputedStyle(document.body).transitionProperty + ' ' + getComputedStyle(document.body).transitionDuration,
+   }));
+   expect(c.body, c.prop).toBe('rgb(18, 18, 20)');
+   expect(c.heading).toBe('rgb(18, 18, 20)');
+});
