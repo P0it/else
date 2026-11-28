@@ -25,3 +25,12 @@ export async function scrollToSection(page: Page, id: string) {
 export async function hasHorizontalOverflow(page: Page) {
    return page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 }
+
+/** Wait until every <img> on the page has finished loading (lazy thumbnails). */
+export async function waitForImages(page: Page) {
+   await page.evaluate(async () => {
+      const imgs = [...document.images];
+      imgs.forEach((i) => (i.loading = 'eager'));
+      await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
+   });
+}

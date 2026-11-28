@@ -2,7 +2,7 @@
 
 Personal Creative OS · Imagine otherwise.
 
-개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M1a: else/ui 디자인 기반** (승인 대기). 기능 화면은 M1b, 백엔드는 M2부터.
+개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M1b: 고정 데이터 화면 프로토타입** (승인 대기). M1a 디자인 기반은 승인됨. 백엔드는 M2부터.
 
 ## 요구 사항
 - Node 24+, pnpm 10+
@@ -31,5 +31,6 @@ pnpm screenshots    # docs/screenshots/m1a 재생성 (dev 서버 필요)
 ## 문서
 - `DECISIONS.md` — 분석 출처, 결정, 재사용 범위, 테스트 결과, 미해결 문제
 - `docs/audit/circle/` — Circle 데모 실측(JSON + 스크린샷)
-- `docs/screenshots/m1a/` — 승인용 스크린샷
+- `docs/screenshots/m1a/`, `docs/screenshots/m1b/` — 승인용 스크린샷
+- `scripts/gen-demo-media.mjs` — FFmpeg로 데모 미디어 재생성
 - `else-handoff-v03/` — 원본 핸드오프(PRD, DESIGN, BRAND 등)

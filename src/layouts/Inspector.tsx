@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
@@ -22,6 +22,16 @@ export type InspectorProps = {
 export function Inspector({ open, onOpenChange, title, description, children, className, mode = 'auto' }: InspectorProps) {
    const wide = useMediaQuery(INSPECTOR_BREAKPOINT);
    const asPanel = mode === 'panel' || (mode === 'auto' && wide);
+   // Drawer opened programmatically has no Radix trigger; remember what had focus so Escape/close returns there.
+   // Captured during the render that opens it — before any child effect moves focus into the dialog.
+   const returnFocus = useRef<HTMLElement | null>(null);
+   const wasOpen = useRef(open);
+   if (open && !wasOpen.current && !asPanel && typeof document !== 'undefined') {
+      returnFocus.current = document.activeElement as HTMLElement | null;
+   }
+   useEffect(() => {
+      wasOpen.current = open;
+   }, [open]);
 
    if (asPanel) {
       if (!open) return null;
@@ -44,7 +54,17 @@ export function Inspector({ open, onOpenChange, title, description, children, cl
 
    return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-         <SheetContent side="right" className="w-(--inspector-width) sm:max-w-none" data-slot="inspector">
+         <SheetContent
+            side="right"
+            className="w-(--inspector-width) sm:max-w-none"
+            data-slot="inspector"
+            onCloseAutoFocus={(e) => {
+               if (returnFocus.current?.isConnected) {
+                  e.preventDefault();
+                  returnFocus.current.focus();
+               }
+            }}
+         >
             <SheetHeader>
                <SheetTitle>{title}</SheetTitle>
                <SheetDescription className={cn(!description && 'sr-only')}>{description ?? '상세 정보 패널'}</SheetDescription>

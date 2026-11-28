@@ -73,3 +73,14 @@ describe.each([
       expect(contrastRatio(t['accent-primary'], activeBg)).toBeGreaterThanOrEqual(4.5);
    });
 });
+
+describe.each([
+   ['dark', DARK],
+   ['light', LIGHT],
+] as const)('%s muted text on selected surfaces', (_n, t) => {
+   it.each(['surface', 'surface-sidebar'] as const)('text-muted on surface-selected over %s meets 4.5:1', async (base) => {
+      const { composite, parseCssColor, toHex } = await import('@/design/contrast');
+      const bg = toHex(composite(parseCssColor(t['surface-selected']), parseCssColor(t[base])));
+      expect(contrastRatio(t['text-muted'], bg)).toBeGreaterThanOrEqual(4.5);
+   });
+});

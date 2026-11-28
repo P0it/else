@@ -1,10 +1,10 @@
-// Exports approval screenshots to docs/screenshots/m1a/ (requires `pnpm dev` running on 127.0.0.1:5173).
-// Viewport captures at 1440x900 and 1280x800 for each theme, plus tall full-section captures of the gallery.
+// Exports approval screenshots (default docs/screenshots/m1b; pass a folder to override). Requires `pnpm dev` on 127.0.0.1:5173.
+// Shell + gallery + M1b screens at 1440x900 and 1280x800 in both themes, plus tall full-section gallery captures.
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const BASE = 'http://127.0.0.1:5173';
-const OUT = 'docs/screenshots/m1a';
+const OUT = process.argv[2] ?? 'docs/screenshots/m1b';
 const SECTIONS = ['brand', 'font', 'color', 'type', 'primitives', 'layout', 'patterns'];
 mkdirSync(OUT, { recursive: true });
 
@@ -31,6 +31,37 @@ for (const [w, h] of [
       await page.keyboard.press('Control+b');
       await ready(page, `/gallery?theme=${theme}`);
       await page.screenshot({ path: `${OUT}/gallery-${theme}-${w}x${h}.png` });
+      await ctx.close();
+   }
+}
+
+// M1b screens at both viewports (dark + light).
+const SCREENS = [
+   ['today', '/today'],
+   ['radar', '/radar'],
+   ['projects', '/projects'],
+   ['brief', '/projects/rain-city/brief'],
+   ['script', '/projects/rain-city/script'],
+   ['storyboard', '/projects/rain-city/storyboard'],
+   ['production', '/projects/sky-blue/production'],
+   ['edit-deferred', '/projects/rain-city/edit'],
+   ['library', '/library'],
+];
+for (const [w, h] of [
+   [1440, 900],
+   [1280, 800],
+]) {
+   for (const theme of ['dark', 'light']) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+      const page = await ctx.newPage();
+      for (const [name, path] of SCREENS) {
+         await ready(page, `${path}?theme=${theme}`);
+         await page.evaluate(async () => {
+            for (const i of document.images) i.loading = 'eager';
+            await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
+         });
+         await page.screenshot({ path: `${OUT}/screen-${name}-${theme}-${w}x${h}.png` });
+      }
       await ctx.close();
    }
 }

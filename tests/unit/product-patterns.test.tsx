@@ -13,7 +13,9 @@ it('PendingAction is disabled and explains which milestone connects it', () => {
    wrap(<PendingAction label="가져오기" milestone="M2" />);
    const btn = screen.getByRole('button', { name: /가져오기/ });
    expect(btn).toHaveAttribute('aria-disabled', 'true');
-   expect(btn).toHaveAccessibleDescription('M2에서 연결 예정');
+   // reason is part of the accessible name (always announced); the tooltip adds the same text as description only while open
+   expect(btn).toHaveAccessibleName('가져오기 M2에서 연결 예정');
+   expect(btn).not.toHaveAttribute('aria-describedby');
 });
 
 it('MediaThumb renders explicit missing state instead of an image', () => {
