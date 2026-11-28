@@ -36,3 +36,10 @@ it('current route item is marked aria-current', () => {
    mount();
    expect(screen.getByRole('link', { name: '오늘' })).toHaveAttribute('aria-current', 'page');
 });
+
+it('focusable nav link itself carries the menu-button styling (visible focus ring)', () => {
+   mount();
+   const link = screen.getByRole('link', { name: '프로젝트' });
+   expect(link).toHaveAttribute('data-sidebar', 'menu-button');
+   expect(link.className).toContain('focus-visible:ring-2');
+});

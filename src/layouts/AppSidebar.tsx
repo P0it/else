@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { Moon, Sun, SwatchBook } from 'lucide-react';
 import { BrandLogo } from '@/brand/BrandLogo';
 import { NAV_ITEMS } from '@/app/nav';
@@ -22,6 +22,8 @@ export function AppSidebar() {
    const collapsed = state === 'collapsed';
    const { theme, toggle } = useTheme();
    const showGallery = import.meta.env.DEV || import.meta.env.VITE_SHOW_GALLERY === '1';
+   const { pathname } = useLocation();
+   const isActive = (to: string) => pathname === to || pathname.startsWith(to + '/');
 
    return (
       <Sidebar collapsible="icon">
@@ -34,18 +36,15 @@ export function AppSidebar() {
                   <SidebarMenu>
                      {NAV_ITEMS.map((item) => (
                         <SidebarMenuItem key={item.to}>
-                           <NavLink to={item.to} end={false}>
-                              {({ isActive }) => (
-                                 <SidebarMenuButton asChild isActive={isActive} tooltip={item.label}>
-                                    <span>
-                                       <item.icon aria-hidden />
-                                       <span data-nav-label className="truncate" title={item.label}>
-                                          {item.label}
-                                       </span>
-                                    </span>
-                                 </SidebarMenuButton>
-                              )}
-                           </NavLink>
+                           {/* NavLink is the Slot target so the focusable <a> receives menu-button styles + focus ring */}
+                           <SidebarMenuButton asChild isActive={isActive(item.to)} tooltip={item.label}>
+                              <NavLink to={item.to}>
+                                 <item.icon aria-hidden />
+                                 <span data-nav-label className="truncate" title={item.label}>
+                                    {item.label}
+                                 </span>
+                              </NavLink>
+                           </SidebarMenuButton>
                         </SidebarMenuItem>
                      ))}
                   </SidebarMenu>
@@ -56,29 +55,24 @@ export function AppSidebar() {
             <SidebarMenu>
                {showGallery && (
                   <SidebarMenuItem>
-                     <NavLink to="/gallery">
-                        {({ isActive }) => (
-                           <SidebarMenuButton asChild isActive={isActive} tooltip="갤러리">
-                              <span>
-                                 <SwatchBook aria-hidden />
-                                 <span data-nav-label className="truncate" title="갤러리">
-                                    갤러리
-                                 </span>
-                              </span>
-                           </SidebarMenuButton>
-                        )}
-                     </NavLink>
+                     <SidebarMenuButton asChild isActive={isActive('/gallery')} tooltip="갤러리">
+                        <NavLink to="/gallery">
+                           <SwatchBook aria-hidden />
+                           <span data-nav-label className="truncate" title="갤러리">
+                              갤러리
+                           </span>
+                        </NavLink>
+                     </SidebarMenuButton>
                   </SidebarMenuItem>
                )}
                <SidebarMenuItem>
                   <SidebarMenuButton
                      onClick={toggle}
-                     tooltip={theme === 'dark' ? '라이트 테마로' : '다크 테마로'}
-                     aria-label={theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'}
+                     tooltip={theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'}
                   >
                      {theme === 'dark' ? <Sun aria-hidden /> : <Moon aria-hidden />}
                      <span data-nav-label className="truncate">
-                        {theme === 'dark' ? '라이트 테마' : '다크 테마'}
+                        {theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'}
                      </span>
                   </SidebarMenuButton>
                </SidebarMenuItem>

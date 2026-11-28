@@ -206,13 +206,13 @@ export function PrimitivesSection() {
             </Specimen>
             <Specimen label="Table · 데모 행">
                <div className="rounded-card border border-border-subtle">
-                  <Table>
+                  <Table className="table-fixed">
                      <TableHeader>
                         <TableRow>
                            <TableHead>제목</TableHead>
-                           <TableHead>모드</TableHead>
-                           <TableHead>상태</TableHead>
-                           <TableHead className="text-right">
+                           <TableHead className="w-20">모드</TableHead>
+                           <TableHead className="w-24">상태</TableHead>
+                           <TableHead className="w-16 text-right">
                               <DemoBadge />
                            </TableHead>
                         </TableRow>
@@ -220,7 +220,7 @@ export function PrimitivesSection() {
                      <TableBody>
                         {DEMO_TABLE_ROWS.map((r) => (
                            <TableRow key={r.title}>
-                              <TableCell className="max-w-56 truncate" title={r.title}>
+                              <TableCell className="truncate" title={r.title}>
                                  {r.title}
                               </TableCell>
                               <TableCell className="text-text-secondary">{r.mode}</TableCell>
