@@ -8,6 +8,8 @@ import { open } from './helpers';
 // Real import flow against the isolated server + temp media root (scripts/e2e-server.mjs).
 // Runs in one project only: both viewport projects share one server and would race on the same files.
 test.describe.configure({ mode: 'serial' });
+// Playwright requires an object pattern for the fixtures argument even when none are used.
+// eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop-1440', 'real import flow runs once'));
 
 const TRIP = path.resolve('test-results', 'e2e-env', 'media', 'trip');
