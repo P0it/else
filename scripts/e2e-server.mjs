@@ -11,6 +11,7 @@ rmSync(root, { recursive: true, force: true });
 mkdirSync(path.join(media, 'trip'), { recursive: true });
 copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'clip-rain-city.mp4'));
 copyFileSync('public/demo-media/rain-city.jpg', path.join(media, 'trip', 'rain-city.jpg'));
+copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'clip-copy.mp4')); // byte-identical duplicate
 
 const env = {
    ...process.env,

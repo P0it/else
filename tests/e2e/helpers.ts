@@ -71,3 +71,37 @@ export const PINNED_JOBS = [
       finishedAt: '2026-11-28T09:00:00.400Z',
    },
 ];
+
+/** Pin /api/assets to the M1b demo fixtures (served thumbnails come from public/demo-media) for deterministic screenshots. */
+export async function pinAssets(page: Page) {
+   const { ASSETS } = await import('../../src/features/fixtures/assets');
+   const dto = ASSETS.map((a) => ({
+      id: a.id,
+      name: a.name,
+      path: `C:\\demo\\${a.name}`,
+      hashPrefix: a.hash.padEnd(12, '0'),
+      kind: a.kind,
+      status: a.status === 'missing' ? 'missing' : 'ok',
+      sizeBytes: a.sizeBytes,
+      width: a.width,
+      height: a.height,
+      durationSec: a.durationSec,
+      codec: a.codec,
+      hasThumb: !!a.thumb,
+      tags: a.tags,
+      rights: a.rights,
+      duplicatePaths: a.duplicateCount ? Array.from({ length: a.duplicateCount - 1 }, (_, i) => `C:\\demo\\copy-${i}-${a.name}`) : [],
+      importedAt: `${a.importedAt}T09:00:00.000Z`,
+   }));
+   const byId = new Map(ASSETS.map((a) => [a.id, a]));
+   await page.route((url) => url.pathname === '/api/assets', (route) => route.fulfill({ json: { assets: dto } }));
+   await page.route(
+      (url) => /^\/api\/assets\/[^/]+\/(thumb|media)$/.test(url.pathname),
+      (route) => {
+         const [, , , id, what] = new URL(route.request().url()).pathname.split('/');
+         const a = byId.get(id);
+         const src = what === 'media' ? (a?.src ?? a?.thumb) : a?.thumb;
+         return src ? route.fulfill({ path: `public${src}` }) : route.fulfill({ status: 404 });
+      }
+   );
+}

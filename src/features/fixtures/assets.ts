@@ -20,15 +20,4 @@ export const ASSETS: Asset[] = [
 export const ASSET_KIND_LABELS: Record<Asset['kind'], string> = { image: '이미지', video: '영상', audio: '오디오' };
 export const ASSET_STATUS_LABELS: Record<Asset['status'], string> = { ok: '정상', missing: '파일 없음', processing: '처리 대기' };
 
-export function formatBytes(n: number) {
-   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
-   if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-   return `${Math.max(1, Math.round(n / 1024))} KB`;
-}
-
-export function formatDuration(sec?: number) {
-   if (sec === undefined) return undefined;
-   const m = Math.floor(sec / 60);
-   const s = Math.round(sec % 60);
-   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
+export { formatBytes, formatDuration } from '@/lib/format';

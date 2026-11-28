@@ -64,6 +64,28 @@ export type Job = {
 export type JobDetail = Job & { events: JobEvent[] };
 export type FsEntry = { name: string; path: string; kind: 'dir' | 'file'; mediaKind?: 'image' | 'video' | 'audio'; size?: number };
 export type FsListing = { path: string | null; parent: string | null; entries: FsEntry[]; truncated?: boolean };
+export type Asset = {
+   id: string;
+   name: string;
+   path: string;
+   hashPrefix: string;
+   kind: 'image' | 'video' | 'audio';
+   status: 'ok' | 'missing';
+   sizeBytes: number;
+   width?: number;
+   height?: number;
+   durationSec?: number;
+   codec?: string;
+   fps?: number;
+   audioCodec?: string;
+   hasThumb: boolean;
+   tags: string[];
+   rights: string;
+   parentId?: string;
+   duplicatePaths: string[];
+   importedAt: string;
+};
+export type ImportResult = { jobId: string; accepted: number; rejected: { path: string; code: string }[] };
 
 export const api = {
    settings: () => request<Settings>('GET', '/api/settings'),
@@ -74,8 +96,14 @@ export const api = {
    jobs: (limit = 50) => request<{ jobs: Job[] }>('GET', `/api/jobs?limit=${limit}`),
    job: (id: string) => request<JobDetail>('GET', `/api/jobs/${id}`),
    createJob: (type: 'tools.selftest') => request<JobDetail>('POST', '/api/jobs', { type }),
+   assets: () => request<{ assets: Asset[] }>('GET', '/api/assets'),
+   importAssets: (paths: string[]) => request<ImportResult>('POST', '/api/assets/import', { paths }),
+   relinkAsset: (id: string, path: string) => request<Asset>('POST', `/api/assets/${id}/relink`, { path }),
+   removeAsset: (id: string) => request<{ ok: true; originalKept: string }>('DELETE', `/api/assets/${id}`),
    cancelJob: (id: string) => request<JobDetail>('POST', `/api/jobs/${id}/cancel`, {}),
    retryJob: (id: string) => request<JobDetail>('POST', `/api/jobs/${id}/retry`, {}),
 };
 
 export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];
+export const assetThumbUrl = (id: string) => `/api/assets/${id}/thumb`;
+export const assetMediaUrl = (id: string) => `/api/assets/${id}/media`;

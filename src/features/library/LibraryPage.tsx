@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AudioLines, Copy as CopyIcon, Film, Image as ImageIcon, LayoutGrid, List, SearchX, Upload } from 'lucide-react';
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { AudioLines, Copy as CopyIcon, Film, Image as ImageIcon, Images, LayoutGrid, List, Loader2, SearchX, Upload } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 import { PageHeader } from '@/layouts/PageHeader';
@@ -7,18 +9,22 @@ import { Inspector, INSPECTOR_BREAKPOINT } from '@/layouts/Inspector';
 import { MediaCard } from '@/patterns/MediaCard';
 import { FilterBar } from '@/patterns/FilterBar';
 import { EmptyState } from '@/patterns/EmptyState';
-import { DemoBadge } from '@/patterns/DemoBadge';
-import { PendingAction } from '@/patterns/PendingAction';
+import { ServerError } from '@/patterns/ServerError';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { ASSETS, ASSET_KIND_LABELS, ASSET_STATUS_LABELS, formatBytes, formatDuration, type Asset } from '@/features/fixtures';
+import { ACTIVE_JOB, api, assetThumbUrl, type Asset } from '@/lib/api';
+import { formatBytes, formatDuration, nearestRatio } from '@/lib/format';
 import { AssetInspector } from '@/features/library/AssetInspector';
+import { ImportDialog } from '@/features/library/ImportDialog';
 import { cn } from '@/lib/cn';
 
 const KIND_ICON = { image: ImageIcon, video: Film, audio: AudioLines } as const;
+const KIND_LABEL = { image: '이미지', video: '영상', audio: '오디오' } as const;
+const STATUS_LABEL = { ok: '정상', missing: '파일 없음' } as const;
 
 function metaLine(a: Asset) {
-   const parts = [ASSET_KIND_LABELS[a.kind]];
-   if (a.durationSec !== undefined) parts.push(formatDuration(a.durationSec)!);
+   const parts: string[] = [KIND_LABEL[a.kind]];
+   const d = formatDuration(a.durationSec);
+   if (d && a.kind !== 'image') parts.push(d);
    else if (a.width && a.height) parts.push(`${a.width}×${a.height}`);
    parts.push(formatBytes(a.sizeBytes));
    return parts.join(' · ');
@@ -30,21 +36,34 @@ export function LibraryPage() {
    const [search, setSearch] = useState('');
    const [kind, setKind] = useState('all');
    const [status, setStatus] = useState('all');
-   const [selectedId, setSelectedId] = useState(ASSETS[0].id);
-   const [open, setOpen] = useState(wide);
+   const [selectedId, setSelectedId] = useState<string | null>(null);
+   const [open, setOpen] = useState(false);
+   const [importing, setImporting] = useState(false);
 
+   const jobs = useQuery({
+      queryKey: ['jobs', 'imports'],
+      queryFn: () => api.jobs(20),
+      refetchInterval: (q) => (q.state.data?.jobs.some((j) => j.type === 'assets.import' && ACTIVE_JOB.includes(j.status)) ? 1000 : false),
+   });
+   const activeImport = jobs.data?.jobs.find((j) => j.type === 'assets.import' && ACTIVE_JOB.includes(j.status));
+   const assets = useQuery({ queryKey: ['assets'], queryFn: api.assets, refetchInterval: activeImport ? 1500 : false });
+
+   const list = useMemo(() => assets.data?.assets ?? [], [assets.data]);
+   const visible = useMemo(() => {
+      const q = search.trim().toLowerCase();
+      return list
+         .filter((a) => kind === 'all' || a.kind === kind)
+         .filter((a) => status === 'all' || a.status === status)
+         .filter((a) => !q || `${a.name} ${a.tags.join(' ')}`.toLowerCase().includes(q));
+   }, [list, search, kind, status]);
+   const effectiveId = selectedId ?? (wide ? visible[0]?.id : undefined) ?? null;
+   const selected = list.find((a) => a.id === effectiveId);
+   const inspectorOpen = selectedId ? open : wide && !!selected;
    const reset = () => {
       setSearch('');
       setKind('all');
       setStatus('all');
    };
-   const visible = useMemo(() => {
-      const q = search.trim().toLowerCase();
-      return ASSETS.filter((a) => kind === 'all' || a.kind === kind)
-         .filter((a) => status === 'all' || a.status === status)
-         .filter((a) => !q || `${a.name} ${a.tags.join(' ')}`.toLowerCase().includes(q));
-   }, [search, kind, status]);
-   const selected = ASSETS.find((a) => a.id === selectedId);
    const select = (id: string) => {
       setSelectedId(id);
       setOpen(true);
@@ -54,11 +73,19 @@ export function LibraryPage() {
       <div className="flex h-full min-h-0 flex-col">
          <PageHeader
             title="라이브러리"
-            count={ASSETS.length}
+            count={assets.data ? list.length : undefined}
             actions={
                <>
-                  <PendingAction label="가져오기" milestone="M2" icon={Upload} />
-                  <DemoBadge />
+                  {activeImport && (
+                     <Link to="/jobs" className="text-meta inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-text-secondary hover:bg-surface-hover">
+                        <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
+                        가져오는 중{activeImport.progress !== null ? ` ${Math.round(activeImport.progress * 100)}%` : ''}
+                     </Link>
+                  )}
+                  <Button size="xs" variant="secondary" onClick={() => setImporting(true)} disabled={assets.isError}>
+                     <Upload aria-hidden />
+                     가져오기
+                  </Button>
                </>
             }
             options={
@@ -75,36 +102,22 @@ export function LibraryPage() {
                            label: '종류',
                            value: kind,
                            onChange: setKind,
-                           options: [{ value: 'all', label: '모든 종류' }, ...Object.entries(ASSET_KIND_LABELS).map(([value, label]) => ({ value, label }))],
+                           options: [{ value: 'all', label: '모든 종류' }, ...Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))],
                         },
                         {
                            id: 'status',
                            label: '상태',
                            value: status,
                            onChange: setStatus,
-                           options: [{ value: 'all', label: '모든 상태' }, ...Object.entries(ASSET_STATUS_LABELS).map(([value, label]) => ({ value, label }))],
+                           options: [{ value: 'all', label: '모든 상태' }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))],
                         },
                      ]}
                   />
                   <div role="group" aria-label="보기 방식" className="ml-2 flex shrink-0 gap-0.5">
-                     <Button
-                        variant="ghost"
-                        size="icon"
-                        className={cn('size-7', view === 'grid' && 'bg-surface-selected')}
-                        aria-pressed={view === 'grid'}
-                        aria-label="격자 보기"
-                        onClick={() => setView('grid')}
-                     >
+                     <Button variant="ghost" size="icon" className={cn('size-7', view === 'grid' && 'bg-surface-selected')} aria-pressed={view === 'grid'} aria-label="격자 보기" onClick={() => setView('grid')}>
                         <LayoutGrid aria-hidden />
                      </Button>
-                     <Button
-                        variant="ghost"
-                        size="icon"
-                        className={cn('size-7', view === 'list' && 'bg-surface-selected')}
-                        aria-pressed={view === 'list'}
-                        aria-label="목록 보기"
-                        onClick={() => setView('list')}
-                     >
+                     <Button variant="ghost" size="icon" className={cn('size-7', view === 'list' && 'bg-surface-selected')} aria-pressed={view === 'list'} aria-label="목록 보기" onClick={() => setView('list')}>
                         <List aria-hidden />
                      </Button>
                   </div>
@@ -113,7 +126,21 @@ export function LibraryPage() {
          />
          <div className="flex min-h-0 flex-1">
             <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
-               {visible.length === 0 ? (
+               {assets.isError ? (
+                  <ServerError error={assets.error} onRetry={() => assets.refetch()} />
+               ) : assets.isPending ? null : list.length === 0 ? (
+                  <EmptyState
+                     icon={Images}
+                     title="아직 가져온 에셋이 없습니다"
+                     description="허용 폴더에서 영상·사진·오디오를 고르면 원본은 그대로 두고 라이브러리에 기록합니다."
+                     action={
+                        <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
+                           <Upload aria-hidden />
+                           가져오기
+                        </Button>
+                     }
+                  />
+               ) : visible.length === 0 ? (
                   <EmptyState
                      icon={SearchX}
                      title="조건에 맞는 에셋이 없습니다"
@@ -131,15 +158,21 @@ export function LibraryPage() {
                            <MediaCard
                               key={a.id}
                               title={a.name}
-                              thumb={{ src: a.thumb, ratio: a.ratio, status: a.status, kind: a.kind, duration: formatDuration(a.durationSec) }}
+                              thumb={{
+                                 src: a.hasThumb ? assetThumbUrl(a.id) : undefined,
+                                 ratio: nearestRatio(a.width, a.height),
+                                 status: a.status,
+                                 kind: a.kind,
+                                 duration: a.kind !== 'image' ? formatDuration(a.durationSec) : undefined,
+                              }}
                               frameRatio="16/9"
-                              selected={open && a.id === selectedId}
+                              selected={inspectorOpen && a.id === effectiveId}
                               onSelect={() => select(a.id)}
                               badges={
-                                 a.duplicateCount ? (
+                                 a.duplicatePaths.length ? (
                                     <span className="text-meta inline-flex items-center gap-1 rounded-control bg-canvas px-1.5 py-0.5 text-text-secondary">
                                        <CopyIcon className="size-3" aria-hidden />
-                                       중복 {a.duplicateCount}
+                                       중복 {a.duplicatePaths.length}
                                     </span>
                                  ) : undefined
                               }
@@ -163,29 +196,27 @@ export function LibraryPage() {
                               <TableHead className="w-32">해상도 · 길이</TableHead>
                               <TableHead className="w-24">크기</TableHead>
                               <TableHead className="w-24">상태</TableHead>
-                              <TableHead className="w-40">태그</TableHead>
                            </TableRow>
                         </TableHeader>
                         <TableBody>
                            {visible.map((a) => (
-                              <TableRow key={a.id} data-state={open && a.id === selectedId ? 'selected' : undefined}>
+                              <TableRow key={a.id} data-state={inspectorOpen && a.id === effectiveId ? 'selected' : undefined}>
                                  <TableCell className="truncate">
                                     <button
                                        type="button"
                                        onClick={() => select(a.id)}
                                        className="max-w-full truncate rounded-control text-left font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                                       title={a.name}
+                                       title={a.path}
                                     >
                                        {a.name}
                                     </button>
                                  </TableCell>
-                                 <TableCell className="text-text-secondary">{ASSET_KIND_LABELS[a.kind]}</TableCell>
+                                 <TableCell className="text-text-secondary">{KIND_LABEL[a.kind]}</TableCell>
                                  <TableCell className="text-mono text-text-secondary">
-                                    {formatDuration(a.durationSec) ?? (a.width ? `${a.width}×${a.height}` : '—')}
+                                    {(a.kind !== 'image' && formatDuration(a.durationSec)) || (a.width ? `${a.width}×${a.height}` : '—')}
                                  </TableCell>
                                  <TableCell className="text-text-secondary">{formatBytes(a.sizeBytes)}</TableCell>
-                                 <TableCell className={cn(a.status === 'missing' ? 'text-warning' : 'text-text-secondary')}>{ASSET_STATUS_LABELS[a.status]}</TableCell>
-                                 <TableCell className="truncate text-text-muted">{a.tags.join(', ')}</TableCell>
+                                 <TableCell className={cn(a.status === 'missing' ? 'text-warning' : 'text-text-secondary')}>{STATUS_LABEL[a.status]}</TableCell>
                               </TableRow>
                            ))}
                         </TableBody>
@@ -194,11 +225,26 @@ export function LibraryPage() {
                )}
             </div>
             {selected && (
-               <Inspector open={open} onOpenChange={setOpen} title={selected.name} description="에셋 상세 (데모)">
-                  <AssetInspector asset={selected} />
+               <Inspector
+                  open={inspectorOpen}
+                  onOpenChange={(o) => {
+                     setSelectedId(selected.id);
+                     setOpen(o);
+                  }}
+                  title={selected.name}
+                  description="에셋 상세"
+               >
+                  <AssetInspector
+                     asset={selected}
+                     onRemoved={() => {
+                        setSelectedId(null);
+                        setOpen(false);
+                     }}
+                  />
                </Inspector>
             )}
          </div>
+         <ImportDialog open={importing} onOpenChange={setImporting} />
       </div>
    );
 }

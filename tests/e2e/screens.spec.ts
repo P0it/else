@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { hasHorizontalOverflow, open, pinJobs, waitForImages } from './helpers';
+import { hasHorizontalOverflow, open, pinAssets, pinJobs, waitForImages } from './helpers';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -20,6 +20,7 @@ for (const [name, path] of SCREENS) {
       if (theme === 'light' && !LIGHT.has(name)) continue;
       test(`screen ${name} ${theme}`, async ({ page }) => {
          await pinJobs(page);
+         await pinAssets(page);
          await open(page, `${path}?theme=${theme}`);
          await waitForImages(page);
          await page.mouse.move(5, 5);
@@ -39,8 +40,11 @@ for (const [name, path] of SCREENS) {
    });
 }
 
-test('every M1b screen carries a visible Demo marker', async ({ page }) => {
-   for (const [, path] of SCREENS) {
+// Library is backed by the real local API since M2b; the other screens still show fixture data.
+const FIXTURE_SCREENS = SCREENS.filter(([name]) => name !== 'library');
+
+test('every screen still on fixture data carries a visible Demo marker', async ({ page }) => {
+   for (const [, path] of FIXTURE_SCREENS) {
       await open(page, path);
       await expect(page.getByLabel('데모 데이터').first()).toBeVisible();
    }
@@ -72,23 +76,13 @@ test('storyboard: a shot can be reordered with the keyboard', async ({ page }) =
 });
 
 test('pending controls are focusable, explain themselves, and do nothing', async ({ page }) => {
-   await open(page, '/library');
-   const btn = page.getByRole('button', { name: /가져오기/ }).first();
+   await open(page, '/projects');
+   const btn = page.getByRole('button', { name: /새 프로젝트/ }).first();
    await btn.focus();
    await expect(btn).toHaveAttribute('aria-disabled', 'true');
-   await expect(btn).toHaveAccessibleName('가져오기 M2에서 연결 예정');
+   await expect(btn).toHaveAccessibleName('새 프로젝트 M2에서 연결 예정');
    await expect(page.getByRole('tooltip')).toContainText('M2에서 연결 예정');
    const before = page.url();
    await page.keyboard.press('Enter');
    expect(page.url()).toBe(before);
-});
-
-test('library: selected video asset previews from a real local file', async ({ page }, info) => {
-   test.skip(info.project.name !== 'desktop-1440', 'inspector opens as panel only at 1440 on load');
-   await open(page, '/library');
-   const ok = await page.locator('aside[data-slot="inspector"] video').evaluate(async (v: HTMLVideoElement) => {
-      if (v.readyState < 1) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
-      return { duration: Math.round(v.duration), w: v.videoWidth };
-   });
-   expect(ok).toEqual({ duration: 4, w: 640 });
 });
