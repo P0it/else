@@ -29,7 +29,8 @@
    --font-latin: var(--font-latin-geist);
    --font-ko: var(--font-ko-pretendard);
    --font-sans: var(--font-latin), var(--font-ko), system-ui, -apple-system, 'Segoe UI', sans-serif;
-   --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+   /* Geist Mono has no Hangul; Pretendard covers Korean inside paths and code-like text. */
+   --font-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
 
 :root[data-font='inter'] { --font-latin: var(--font-latin-inter); }
