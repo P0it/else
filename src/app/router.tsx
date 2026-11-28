@@ -4,9 +4,13 @@ import { StubPage } from '@/features/stubs/StubPage';
 import { NAV_ITEMS } from '@/app/nav';
 import { GalleryPage } from '@/features/gallery/GalleryPage';
 import { RadarPage } from '@/features/radar/RadarPage';
+import { TodayPage } from '@/features/today/TodayPage';
+import { ProjectsPage } from '@/features/projects/ProjectsPage';
 
 const SCREENS: Record<string, React.ReactElement> = {
+   '/today': <TodayPage />,
    '/radar': <RadarPage />,
+   '/projects': <ProjectsPage />,
 };
 
 function ShellLayout() {
