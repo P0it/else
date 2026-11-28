@@ -108,3 +108,118 @@ Linear 앱은 로그인 필요. 사용자 계정으로 캡처하지 않았음. �
 - 최종 워드마크 폰트/자간/마침표 크기: M1a 렌더 비교 후 승인.
 - 라이트 테마 Periwinkle 매핑: 대비 테스트 후 결정.
 - OpenMontage 실제 실행 테스트: M3.
+
+---
+
+## M1a — 디자인 기반 구축 결과 (2026-11-28, 승인 대기)
+
+브랜치 `m1a-design-foundation`. 계획: `docs/superpowers/plans/2026-11-28-m1a-design-foundation.md`.
+M0에서 제안한 스택(D-001~D-006)을 그대로 구현했다. 아래는 구현 중 확정·변경된 사항이다.
+
+### 구조
+| 경로 | 역할 |
+|---|---|
+| `src/design/tokens.ts` | 토큰 단일 소스 (값 + 증거 라벨). `pnpm tokens`로 `tokens.css` 생성 |
+| `src/design/{typography,motion,fonts}.css` | 텍스트 역할 유틸리티, 모션, 자체 호스팅 폰트 |
+| `src/ui/` | Circle(MIT, b0ba7dd) primitives vendoring. 수정 내역은 `src/ui/NOTICE.md` |
+| `src/brand/BrandLogo.tsx` | `variant: primary \| signature`, `size: sm \| md \| lg \| xl`, `href` 시 링크 |
+| `src/layouts/` | AppShell, AppSidebar, PageHeader, WorkspaceTabs(root/list/panel), Inspector, SplitPane |
+| `src/patterns/` | DemoBadge, EmptyState, ErrorState, StatusChip(11상태), MediaFrame |
+| `src/features/gallery/` | 앱 내 `/gallery` (브랜드, 폰트 비교, 컬러, 타이포, 프리미티브, 레이아웃, 패턴) |
+| `eslint/else-ui-rules.js` | `else-ui/no-raw-visual-values` 규칙 |
+
+### D-004 확정: 인터페이스 토큰 (PROPOSED, 승인 필요)
+대비는 각 테마 `surface` 기준 WCAG 계산값이며 `tests/unit/contrast.test.ts`가 고정한다.
+
+| Token | Dark | Light | Evidence | Dark vs surface | Light vs surface |
+|---|---|---|---|---|---|
+| brand-obsidian | `#121214` | `#121214` | OWNER-APPROVED |  |  |
+| brand-porcelain | `#F1F1EF` | `#F1F1EF` | OWNER-APPROVED |  |  |
+| brand-periwinkle | `#A8B4FF` | `#A8B4FF` | OWNER-APPROVED |  |  |
+| brand-graphite | `#292C33` | `#292C33` | OWNER-APPROVED |  |  |
+| brand-signature | `#A8B4FF` | `#5B6BDD` | PROPOSED | 9.06:1 | 4.57:1 |
+| canvas | `#0F0F11` | `#F1F1EF` | PROPOSED |  |  |
+| surface-sidebar | `#121214` | `#E9E9E6` | PROPOSED |  |  |
+| surface | `#17171A` | `#FFFFFF` | PROPOSED |  |  |
+| surface-raised | `#1D1D21` | `#FFFFFF` | PROPOSED |  |  |
+| surface-hover | `rgba(241,241,239,0.05)` | `rgba(18,18,20,0.04)` | PROPOSED |  |  |
+| surface-selected | `rgba(241,241,239,0.09)` | `rgba(18,18,20,0.08)` | PROPOSED |  |  |
+| border-subtle | `rgba(241,241,239,0.08)` | `rgba(18,18,20,0.10)` | PROPOSED |  |  |
+| border-strong | `#3A3D45` | `#C9C9CE` | PROPOSED | 1.65:1 | 1.65:1 |
+| text-primary | `#F1F1EF` | `#121214` | PROPOSED | 15.82:1 | 18.71:1 |
+| text-secondary | `#A6A6AB` | `#55555B` | PROPOSED | 7.38:1 | 7.40:1 |
+| text-muted | `#85858B` | `#66666C` | PROPOSED | 4.88:1 | 5.70:1 |
+| accent-primary | `#A8B4FF` | `#4F5FD6` | PROPOSED | 9.06:1 | 5.33:1 |
+| accent-primary-foreground | `#121214` | `#FFFFFF` | PROPOSED |  |  |
+| focus | `#A8B4FF` | `#4F5FD6` | PROPOSED | 9.06:1 | 5.33:1 |
+| success | `#63C28E` | `#1E8E55` | PROPOSED | 8.21:1 | 4.15:1 |
+| warning | `#E2B45A` | `#9A6B00` | PROPOSED | 9.29:1 | 4.69:1 |
+| danger | `#EC6B63` | `#C2362E` | PROPOSED | 5.84:1 | 5.44:1 |
+| danger-solid | `#C2362E` | `#C2362E` | PROPOSED |  |  |
+| overlay | `rgba(0,0,0,0.6)` | `rgba(18,18,20,0.32)` | PROPOSED |  |  |
+
+스케일(PROPOSED 외 표기): radius control 6px / card 8px / media 10px, 사이드바 244px(MEASURED, Circle) / 접힘 48px(SOURCE), 헤더 행 40px(MEASURED), 인스펙터 320px, 인스펙터 드로어 전환 1360px.
+텍스트 역할(PROPOSED): meta 12/16, body 13/20, body-lg 14/20, section 16/24·600, page 22/28·600, display 32/38·600, mono 12/16.
+
+토큰 관련 판단:
+- `border-strong` 다크는 graphite `#292C33`(surface 대비 1.28:1)가 입력 테두리로 너무 약해 `#3A3D45`(1.65:1)로 올렸다. graphite는 `--brand-graphite`로 그대로 유지.
+- 라이트 `accent-primary`는 Periwinkle이 흰 표면에서 1.97:1이라 `#4F5FD6`(5.33:1)로 파생했다.
+- 라이트 `success`(4.15:1)는 아이콘·비텍스트(3:1) 용도로만 쓴다. StatusChip 라벨 텍스트는 `text-primary`.
+- 시맨틱 이름 `sidebar`, `accent`, `accent-foreground`가 shadcn 슬롯과 충돌해 값이 덮어써졌다. `surface-sidebar`, `accent-primary`, `accent-primary-foreground`로 개명하고 충돌 금지 테스트를 추가했다.
+- 테마 블록을 `[data-theme]` 속성 스코프로 생성해 중첩 테마 영역(갤러리의 다크/라이트 나란히 보기)이 동작한다.
+- `danger-solid`(흰 글자 5.44:1)를 destructive 버튼 배경으로, `overlay`를 모달 스크림으로 추가했다.
+
+### 브랜드 (승인 필요 항목)
+- Primary/Signature 모두 live text 워드마크. 기하는 동일하고 마침표 색만 다르다(단위 테스트로 고정).
+- 기본 제안: Geist Variable, weight 600, tracking -0.04em, 크기 sm 16 / md 22 / lg 40 / xl 72px.
+- 라이트 시그니처 마침표 후보: A 원색 Periwinkle(흰 표면 1.97:1, 비권장) / B 파생 `#5B6BDD`(4.57:1, 제안).
+- 갤러리 폰트 비교: Geist·Inter 각각 weight 500/600/700 × tracking -0.02/-0.04/-0.06em, 한글 Pretendard·Noto Sans KR 본문/제목/혼합 줄.
+- 최종 아웃라인 SVG, 독립 아이콘, 파비콘은 만들지 않았다(BRAND.md: 승인 전 금지).
+
+### 레이아웃 판단
+- 사이드바와 셸 바깥 여백은 `surface-sidebar`, 콘텐츠 컨테이너는 `surface`. Circle 실측(사이드바 = 페이지 배경, 컨테이너만 다른 색)과 Linear 공식 글의 "사이드바는 물러난다" 원칙을 따른다.
+- 사이드바 내비게이션은 NavLink 자체가 메뉴 버튼(포커스 링이 실제 포커스 요소에 있음).
+- WorkspaceTabs는 root / list / panel로 분리. 탭마다 패널이 있어야 aria-controls가 유효하다.
+
+### 구현 중 발견하고 고친 결함 (모두 테스트로 고정)
+| 결함 | 증상 | 테스트 |
+|---|---|---|
+| Geist `@font-face` 경로 | CSS 상대경로로 해석되어 HTML 반환, 라틴 글자가 Pretendard로 렌더 | e2e `self-hosted fonts actually load` |
+| `--sidebar-width` 자기참조 | 사이드바 168px로 축소 | 스크린샷 베이스라인 |
+| 토큰-슬롯 이름 충돌 | Periwinkle 액센트가 회색으로 덮어써짐 | unit `no semantic token name collides` |
+| destructive 대비 | 흰 글자/`#EC6B63` AA 미달 | unit `white label on danger-solid` |
+| 내비 포커스 링 | 포커스 없는 내부 span에 링 스타일 | unit + e2e 탭 순서/포커스 링 |
+| 감소된 모션 스니펫 | 모든 속성 전환이 켜져 테마 전환 시 텍스트 색이 이전 테마로 남음 | e2e `no stuck transitions` |
+| vendored 원시 색 | checkbox violet, 스크림 black | unit `vendored primitives use tokens` |
+| axe 위반 | 라벨-이름 불일치, 패널 없는 탭, dl 구조, 스크롤 영역 | e2e axe 4페이지 × 2뷰포트 |
+
+### 테스트 결과 (2026-11-28, 로컬 Windows 11, Chromium 1.65)
+| 명령 | 결과 |
+|---|---|
+| `pnpm test` (Vitest) | 69 passed |
+| `pnpm lint` | 0 problems |
+| `pnpm typecheck` | 0 errors |
+| `pnpm build` | 성공 |
+| `pnpm test:e2e` (Playwright, 1440×900 + 1280×800) | 62 passed (베이스라인 재생성 후 2회 연속 통과) |
+
+e2e 구성: 갤러리 7섹션 × 2테마 스크린샷, 셸 today × 2테마, 사이드바 접힘, 폰트 로드, 가로 오버플로, 초기 스크롤, 인스펙터 패널/드로어 전환, 탭 순서 + 포커스 링, Ctrl+B, 감소된 모션 2종, 긴 한글 라벨 말줄임, 사이드바 토큰, axe(WCAG 2.1 AA serious/critical 0).
+참고: 한 번의 전체 실행이 PC 절전(17:53~20:05, 시스템 이벤트 42/1)을 넘겨 2건 타임아웃이 났고, 깨어 있는 상태의 재실행은 모두 통과했다.
+
+### 실행 방법
+```bash
+pnpm install
+pnpm exec playwright install chromium
+pnpm dev                 # http://127.0.0.1:5173  (갤러리: /gallery)
+pnpm check               # typecheck + lint + unit + e2e
+pnpm tokens              # tokens.ts 수정 후 tokens.css 재생성
+pnpm screenshots         # docs/screenshots/m1a 재생성 (dev 서버 필요)
+pnpm test:e2e:update     # 승인된 디자인 변경 후에만 베이스라인 갱신
+```
+
+### 미해결 / 검증하지 못한 것
+- Linear 제품 화면은 로그인이 필요해 실측하지 않았다. 모든 인터페이스 수치는 Linear 규격이 아니라 PROPOSED 또는 Circle 실측이다.
+- 스크린샷 베이스라인은 이 PC(Windows, Chromium 1.65, DSF 1)에서만 유효하다. 다른 OS나 배율에서는 재생성이 필요하다.
+- Noto Sans KR은 로컬 시스템 폰트에 의존한다. 다른 PC에서는 Pretendard 또는 시스템 폰트로 대체된다.
+- 다크 테마 `border-subtle`(1.22:1)은 장식용 구분선이다. 의미 있는 컨트롤 경계는 `border-strong`을 쓴다.
+- 1280×800 미만, 터치, 고배율(DSF 2) 렌더링은 검증하지 않았다.
+- 갤러리의 폰트 비교 셀은 문서화된 예외로 inline `fontWeight`/`letterSpacing`/`fontFamily`를 쓴다(린트 규칙은 색·크기·라운드·그림자만 금지).
