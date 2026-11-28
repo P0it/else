@@ -16,7 +16,7 @@ export default defineConfig({
       toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: 'disabled', caret: 'hide', scale: 'css' },
    },
    use: {
-      baseURL: 'http://127.0.0.1:5173',
+      baseURL: 'http://127.0.0.1:5183',
       deviceScaleFactor: 1,
       colorScheme: 'dark',
       locale: 'ko-KR',
@@ -27,10 +27,11 @@ export default defineConfig({
       { name: 'desktop-1440', use: { viewport: { width: 1440, height: 900 } } },
       { name: 'desktop-1280', use: { viewport: { width: 1280, height: 800 } } },
    ],
+   // Isolated ports + fresh temp workspace (scripts/e2e-server.mjs); never reuses the owner's dev server.
    webServer: {
-      command: 'pnpm dev',
-      url: 'http://127.0.0.1:5173',
-      reuseExistingServer: true,
-      timeout: 60_000,
+      command: 'node scripts/e2e-server.mjs',
+      url: 'http://127.0.0.1:5183/api/health', // via the Vite proxy: waits for web + API
+      reuseExistingServer: false,
+      timeout: 90_000,
    },
 });

@@ -2,7 +2,7 @@
 
 Personal Creative OS · Imagine otherwise.
 
-개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M1b: 고정 데이터 화면 프로토타입** (승인 대기). M1a 디자인 기반은 승인됨. 백엔드는 M2부터.
+개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M2a: 로컬 서버 기반** (127.0.0.1 API, SQLite, 설정·작업 큐). M1a·M1b 승인 완료.
 
 ## 요구 사항
 - Node 24+, pnpm 10+
@@ -12,8 +12,13 @@ Personal Creative OS · Imagine otherwise.
 ```bash
 pnpm install
 pnpm exec playwright install chromium
-pnpm dev            # http://127.0.0.1:5173  · 컴포넌트 갤러리: /gallery
+pnpm dev            # 웹 http://127.0.0.1:5173 + 로컬 API 127.0.0.1:5174 · 갤러리: /gallery
 ```
+
+## 데이터 위치
+- 작업 폴더: `D:\else-workspace` (DB `else.db`, `cache/`, `exports/`, `backups/`, `logs/`). `ELSE_WORKSPACE`로 변경.
+- 원본 파일은 제자리 참조하며 복사·이동·삭제하지 않습니다.
+- 허용 폴더는 설정 화면에서 관리합니다. 앱은 허용 폴더 밖의 파일을 읽지 않습니다.
 
 ## 검증
 ```bash

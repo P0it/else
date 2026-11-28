@@ -16,10 +16,10 @@ describe('Today', () => {
       expect(screen.getByRole('link', { name: /이어서 작업/ })).toHaveAttribute('href', '/projects/rain-city/storyboard');
    });
 
-   it('shows no fabricated jobs or costs', () => {
+   it('shows no fabricated jobs or costs', async () => {
       renderScreen(<TodayPage />);
       const jobs = screen.getByRole('region', { name: '작업' });
-      expect(within(jobs).getByText('아직 실행된 작업이 없습니다')).toBeInTheDocument();
+      expect(await within(jobs).findByText('아직 실행된 작업이 없습니다')).toBeInTheDocument();
       const cost = screen.getByRole('region', { name: '비용 · 시간' });
       expect(within(cost).getByText('기록 없음')).toBeInTheDocument();
       expect(cost.textContent).not.toMatch(/[₩$]|\d+\s?(원|USD|%)/);

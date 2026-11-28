@@ -34,3 +34,40 @@ export async function waitForImages(page: Page) {
       await Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
    });
 }
+
+/** Pin /api/jobs to a fixed payload for deterministic screenshots (the real queue is shared across parallel tests). */
+export async function pinJobs(page: Page, jobs: unknown[] = []) {
+   // exact pathname predicate (a URL glob proved unreliable and let real queue data leak into a baseline)
+   await page.route((url) => url.pathname === '/api/jobs', (route) => route.fulfill({ json: { jobs } }));
+}
+
+export const PINNED_JOBS = [
+   {
+      id: '11111111-0000-4000-8000-000000000001',
+      type: 'tools.selftest',
+      status: 'succeeded',
+      input: {},
+      output: { ffmpeg: '9.1', ffprobe: '9.1' },
+      error: null,
+      progress: 1,
+      attempt: 1,
+      parentId: null,
+      createdAt: '2026-11-28T10:00:00.000Z',
+      startedAt: '2026-11-28T10:00:00.100Z',
+      finishedAt: '2026-11-28T10:00:01.200Z',
+   },
+   {
+      id: '11111111-0000-4000-8000-000000000002',
+      type: 'tools.selftest',
+      status: 'failed',
+      input: {},
+      output: null,
+      error: 'ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg',
+      progress: null,
+      attempt: 2,
+      parentId: '11111111-0000-4000-8000-000000000003',
+      createdAt: '2026-11-28T09:00:00.000Z',
+      startedAt: '2026-11-28T09:00:00.100Z',
+      finishedAt: '2026-11-28T09:00:00.400Z',
+   },
+];

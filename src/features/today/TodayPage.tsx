@@ -7,6 +7,10 @@ import { PendingAction } from '@/patterns/PendingAction';
 import { MediaThumb } from '@/patterns/MediaThumb';
 import { EmptyState } from '@/patterns/EmptyState';
 import { MODE_LABELS, PROJECTS, STAGE_LABELS } from '@/features/fixtures';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { JobRow } from '@/patterns/JobRow';
+import { ServerError } from '@/patterns/ServerError';
 
 /** Today: one primary create action, resume, recent work, and only genuine job/cost state (none yet). */
 export function TodayPage() {
@@ -96,15 +100,7 @@ export function TodayPage() {
                   </section>
 
                   <div className="flex min-w-0 flex-col gap-4">
-                     <section aria-label="작업" className="rounded-card border border-border-subtle">
-                        <h2 className="text-body-lg border-b border-border-subtle px-4 py-2.5 font-medium">작업</h2>
-                        <EmptyState
-                           icon={ListChecks}
-                           title="아직 실행된 작업이 없습니다"
-                           description="가져오기·썸네일·렌더 작업은 M2부터 실제 상태로 이곳에 표시됩니다."
-                           className="py-8"
-                        />
-                     </section>
+                     <RecentJobs />
                      <section aria-label="비용 · 시간" className="rounded-card border border-border-subtle">
                         <h2 className="text-body-lg border-b border-border-subtle px-4 py-2.5 font-medium">비용 · 시간</h2>
                         <div className="flex items-start gap-3 px-4 py-4">
@@ -122,5 +118,41 @@ export function TodayPage() {
             </div>
          </div>
       </div>
+   );
+}
+
+/** Real job state from the local API (no fixtures). */
+function RecentJobs() {
+   const jobs = useQuery({ queryKey: ['jobs', 'recent'], queryFn: () => api.jobs(3) });
+   const list = jobs.data?.jobs ?? [];
+   return (
+      <section aria-label="작업" className="rounded-card border border-border-subtle">
+         <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
+            <h2 className="text-body-lg font-medium">작업</h2>
+            <Link to="/jobs" className="text-meta text-text-secondary underline-offset-4 hover:text-text-primary hover:underline">
+               모두 보기
+            </Link>
+         </div>
+         {jobs.isError ? (
+            <div className="p-3">
+               <ServerError error={jobs.error} onRetry={() => jobs.refetch()} />
+            </div>
+         ) : jobs.isPending ? null : list.length === 0 ? (
+            <EmptyState
+               icon={ListChecks}
+               title="아직 실행된 작업이 없습니다"
+               description="가져오기·썸네일·렌더 작업이 실제 상태로 이곳에 표시됩니다."
+               className="py-8"
+            />
+         ) : (
+            <ul className="flex flex-col py-1">
+               {list.map((j) => (
+                  <li key={j.id}>
+                     <JobRow job={j} compact />
+                  </li>
+               ))}
+            </ul>
+         )}
+      </section>
    );
 }

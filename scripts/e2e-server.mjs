@@ -1,0 +1,29 @@
+// Starts web + API for Playwright on isolated ports with a fresh temp workspace.
+// Never touches the owner's real workspace (D:\else-workspace).
+import { spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve('test-results', 'e2e-env');
+const workspace = path.join(root, 'workspace');
+const media = path.join(root, 'media');
+rmSync(root, { recursive: true, force: true });
+mkdirSync(path.join(media, 'trip'), { recursive: true });
+copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'clip-rain-city.mp4'));
+copyFileSync('public/demo-media/rain-city.jpg', path.join(media, 'trip', 'rain-city.jpg'));
+
+const env = {
+   ...process.env,
+   ELSE_WEB_PORT: '5183',
+   ELSE_API_PORT: '5184',
+   ELSE_WORKSPACE: workspace,
+   ELSE_ROOTS: media,
+   // separate dep-optimizer cache so it can run next to the owner's pnpm dev
+   ELSE_VITE_CACHE: 'node_modules/.vite-e2e',
+};
+// pnpm is a .cmd shim on Windows, so it needs a shell; the command line is a constant.
+const child = spawn('pnpm dev:e2e', { env, stdio: 'inherit', shell: true });
+const stop = () => child.kill();
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+child.on('exit', (code) => process.exit(code ?? 0));

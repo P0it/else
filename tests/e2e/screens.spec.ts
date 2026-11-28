@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { hasHorizontalOverflow, open, waitForImages } from './helpers';
+import { hasHorizontalOverflow, open, pinJobs, waitForImages } from './helpers';
 
 test.use({ reducedMotion: 'reduce' });
 
@@ -19,6 +19,7 @@ for (const [name, path] of SCREENS) {
    for (const theme of ['dark', 'light'] as const) {
       if (theme === 'light' && !LIGHT.has(name)) continue;
       test(`screen ${name} ${theme}`, async ({ page }) => {
+         await pinJobs(page);
          await open(page, `${path}?theme=${theme}`);
          await waitForImages(page);
          await page.mouse.move(5, 5);

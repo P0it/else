@@ -8,12 +8,16 @@ import { TodayPage } from '@/features/today/TodayPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { ProjectWorkspace } from '@/features/project/ProjectWorkspace';
 import { LibraryPage } from '@/features/library/LibraryPage';
+import { JobsPage } from '@/features/jobs/JobsPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 
 const SCREENS: Record<string, React.ReactElement> = {
    '/today': <TodayPage />,
    '/radar': <RadarPage />,
    '/projects': <ProjectsPage />,
    '/library': <LibraryPage />,
+   '/jobs': <JobsPage />,
+   '/settings': <SettingsPage />,
 };
 
 function ShellLayout() {

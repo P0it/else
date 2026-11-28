@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { hasHorizontalOverflow, open } from './helpers';
+import { hasHorizontalOverflow, open, pinJobs } from './helpers';
 
 const activeLabel = () =>
    (document.activeElement as HTMLElement | null)?.getAttribute('aria-label') ??
@@ -21,6 +21,7 @@ test('keyboard tab order reaches brand, then every primary nav item, each with a
 });
 
 test('Ctrl+B collapses the sidebar to icons and keeps focus on a control', async ({ page }) => {
+   await pinJobs(page);
    await open(page, '/today');
    await page.keyboard.press('Tab');
    await page.keyboard.press('Control+b');
@@ -50,6 +51,7 @@ test('long Korean nav label truncates with ellipsis instead of overflowing', asy
 
 for (const theme of ['dark', 'light'] as const) {
    test(`shell today ${theme}`, async ({ page }) => {
+      await pinJobs(page);
       await open(page, `/today?theme=${theme}`);
       expect(await hasHorizontalOverflow(page)).toBe(false);
       await page.mouse.move(700, 400);

@@ -14,3 +14,10 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
          dispatchEvent: () => false,
       }) as MediaQueryList;
 }
+
+// Default fake API so screens that query the local server render deterministically in unit tests.
+import { beforeEach } from 'vitest';
+import { fakeApi, EMPTY_API } from './unit/fake-api';
+beforeEach(() => {
+   fakeApi(EMPTY_API);
+});
