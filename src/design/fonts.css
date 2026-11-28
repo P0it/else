@@ -1,0 +1,38 @@
+/* Self-hosted fonts (all OFL-1.1). Candidates compared in the gallery; final choice pending owner approval. */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+@import '@fontsource-variable/inter/index.css';
+
+@font-face {
+   font-family: 'Geist Variable';
+   font-style: normal;
+   font-weight: 100 900;
+   font-display: swap;
+   src: url('geist/dist/fonts/geist-sans/Geist-Variable.woff2') format('woff2');
+}
+@font-face {
+   font-family: 'Geist Mono Variable';
+   font-style: normal;
+   font-weight: 100 900;
+   font-display: swap;
+   src: url('geist/dist/fonts/geist-mono/GeistMono-Variable.woff2') format('woff2');
+}
+
+:root {
+   /* Latin candidates */
+   --font-latin-geist: 'Geist Variable';
+   --font-latin-inter: 'Inter Variable';
+   /* Korean candidates */
+   --font-ko-pretendard: 'Pretendard Variable';
+   --font-ko-noto: 'Noto Sans KR';
+
+   /* Active stack (default candidate: Geist + Pretendard). Gallery can override via data-font on <html>. */
+   --font-latin: var(--font-latin-geist);
+   --font-ko: var(--font-ko-pretendard);
+   --font-sans: var(--font-latin), var(--font-ko), system-ui, -apple-system, 'Segoe UI', sans-serif;
+   --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+:root[data-font='inter'] { --font-latin: var(--font-latin-inter); }
+:root[data-font='geist'] { --font-latin: var(--font-latin-geist); }
+:root[data-font-ko='noto'] { --font-ko: var(--font-ko-noto); }
+:root[data-font-ko='pretendard'] { --font-ko: var(--font-ko-pretendard); }

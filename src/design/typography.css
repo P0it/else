@@ -1,0 +1,43 @@
+/* else/ui text roles (PROPOSED sizes; DESIGN.md ranges 12 meta / 13–14 body / 16 section / 22–26 page / 32 display). */
+@utility text-meta {
+   font-size: 12px;
+   line-height: 16px;
+   font-weight: 400;
+   letter-spacing: 0;
+}
+@utility text-body {
+   font-size: 13px;
+   line-height: 20px;
+   font-weight: 400;
+   letter-spacing: 0;
+}
+@utility text-body-lg {
+   font-size: 14px;
+   line-height: 20px;
+   font-weight: 400;
+   letter-spacing: 0;
+}
+@utility text-section {
+   font-size: 16px;
+   line-height: 24px;
+   font-weight: 600;
+   letter-spacing: -0.005em;
+}
+@utility text-page {
+   font-size: 22px;
+   line-height: 28px;
+   font-weight: 600;
+   letter-spacing: -0.01em;
+}
+@utility text-display {
+   font-size: 32px;
+   line-height: 38px;
+   font-weight: 600;
+   letter-spacing: -0.02em;
+}
+@utility text-mono {
+   font-family: var(--font-mono);
+   font-size: 12px;
+   line-height: 16px;
+   font-variant-numeric: tabular-nums;
+}
