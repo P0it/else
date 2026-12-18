@@ -122,6 +122,19 @@ export function exportRenderHandler(deps: Deps): JobHandler {
                      shots: usedBy.get(c.assetId) ?? [],
                   };
                }),
+               // Narration (recorded, synthesized or from an outside voice service) and music: source, rights note, placement.
+               audio: version.audio.map((t) => {
+                  const a = deps.assets.get(t.assetId);
+                  return {
+                     role: t.role,
+                     startSec: t.startSec,
+                     inSec: t.inSec,
+                     outSec: t.outSec,
+                     gainDb: t.gainDb,
+                     source: a ? { assetId: a.id, name: path.basename(a.path), path: a.path, sha256: a.hash, kind: a.kind, rights: a.rights } : { assetId: t.assetId, missing: true },
+                  };
+               }),
+               mix: version.mix,
             },
             costs: {
                note: '실제로 기록된 비용만 합산합니다. 기록되지 않은 후보는 unrecordedCandidates에 셉니다.',

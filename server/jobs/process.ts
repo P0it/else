@@ -9,11 +9,11 @@ export type RunResult = { code: number | null; stdout: string; stderr: string };
 export function runProcess(
    file: string,
    args: string[],
-   opts: { signal: AbortSignal; onSpawn?: (pid: number) => void; onStdoutLine?: (line: string) => void; timeoutMs?: number; maxBuffer?: number }
+   opts: { signal: AbortSignal; onSpawn?: (pid: number) => void; onStdoutLine?: (line: string) => void; timeoutMs?: number; maxBuffer?: number; env?: NodeJS.ProcessEnv }
 ): Promise<RunResult> {
    return new Promise((resolve, reject) => {
       if (opts.signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
-      const child = spawn(file, args, { signal: opts.signal, windowsHide: true, shell: false, timeout: opts.timeoutMs });
+      const child = spawn(file, args, { signal: opts.signal, windowsHide: true, shell: false, timeout: opts.timeoutMs, env: opts.env });
       const max = opts.maxBuffer ?? 1024 * 1024;
       let stdout = '';
       let stderr = '';

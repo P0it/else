@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, Shot } from '@/lib/api';
-import { captionProblem, captionsFromSrt, clipFor, clipProblem, clipsFromShots, move, nextCaption, sameCaptions, sameClips, totalLength } from '@/features/project/edit-model';
+import { audioProblem, captionProblem, captionsFromSrt, clipFor, clipProblem, clipsFromShots, isAudioSource, move, nextCaption, sameAudio, sameCaptions, sameClips, sameMix, totalLength, trackFor } from '@/features/project/edit-model';
 
 const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
    id,
@@ -101,5 +101,29 @@ describe('caption model', () => {
    it('compares caption lists by timing and text', () => {
       expect(sameCaptions([cap(0, 1)], [{ ...cap(0, 1), id: 'other' }])).toBe(true);
       expect(sameCaptions([cap(0, 1)], [cap(0, 1, '다름')])).toBe(false);
+   });
+});
+
+describe('audio model', () => {
+   const audioAsset = () => ({ id: 'a1', name: 'n.wav', kind: 'audio', status: 'ok', durationSec: 6, audioCodec: 'pcm_s16le', rights: '', tags: [] }) as unknown as Asset;
+
+   it('places narration after the last one, or at 0 when less than 1 s is left; music from 0 at -6 dB', () => {
+      const a = audioAsset();
+      const first = trackFor(a, 'voice', [], 8);
+      expect(first).toMatchObject({ startSec: 0, inSec: 0, outSec: 6, gainDb: 0 });
+      expect(trackFor(a, 'voice', [first], 8)).toMatchObject({ startSec: 6, outSec: 2 });
+      expect(trackFor(a, 'voice', [{ ...first, outSec: 7.5 }], 8)).toMatchObject({ startSec: 0 });
+      expect(trackFor(a, 'music', [first], 4)).toMatchObject({ role: 'music', startSec: 0, outSec: 4, gainDb: -6 });
+   });
+
+   it('only offers sources that carry sound and flags bad placements', () => {
+      expect(isAudioSource(audioAsset())).toBe(true);
+      expect(isAudioSource({ ...audioAsset(), kind: 'video', audioCodec: undefined } as Asset)).toBe(false);
+      const t = { id: 't', assetId: 'a1', role: 'voice' as const, startSec: 9, inSec: 0, outSec: 2, gainDb: 0 };
+      expect(audioProblem(t, audioAsset(), 8)).toMatch(/편집 길이/);
+      expect(audioProblem({ ...t, startSec: 0, outSec: 9 }, audioAsset(), 8)).toMatch(/원본 길이/);
+      expect(audioProblem({ ...t, startSec: 0 }, undefined, 8)).toMatch(/라이브러리/);
+      expect(sameAudio([t], [{ ...t, id: 'other' }])).toBe(true);
+      expect(sameMix({ originalGainDb: 0, ducking: true }, { originalGainDb: -60, ducking: true })).toBe(false);
    });
 });

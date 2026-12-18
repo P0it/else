@@ -14,7 +14,34 @@ export const ClipSchema = z
       outSec: z.number().finite().positive(),
    })
    .refine((c) => c.outSec - c.inSec >= MIN_CLIP_SEC - 1e-9, { message: `클립은 ${MIN_CLIP_SEC}초 이상이어야 합니다` });
-export const EdlSchema = z.object({ clips: z.array(ClipSchema).min(1).max(200), captions: z.array(CaptionSchema).max(500).default([]) });
+/**
+ * Extra audio on the output timeline: narration (`voice`: recorded or synthesized) and background `music`.
+ * startSec is where it starts in the edit; inSec/outSec trim the source. gainDb is a level offset.
+ */
+export const AUDIO_ROLES = ['voice', 'music'] as const;
+export type AudioRole = (typeof AUDIO_ROLES)[number];
+export const AudioClipSchema = z
+   .object({
+      id: z.string().min(1).max(64),
+      assetId: z.string().uuid(),
+      role: z.enum(AUDIO_ROLES),
+      startSec: z.number().finite().min(0),
+      inSec: z.number().finite().min(0),
+      outSec: z.number().finite().positive(),
+      gainDb: z.number().finite().min(-30).max(12).default(0),
+   })
+   .refine((c) => c.outSec - c.inSec >= MIN_CLIP_SEC - 1e-9, { message: `오디오는 ${MIN_CLIP_SEC}초 이상이어야 합니다` });
+/** originalGainDb: level of the clips' own sound (-60 = off). ducking: lower music while narration plays. */
+export const MixSchema = z.object({ originalGainDb: z.number().finite().min(-60).max(12).default(0), ducking: z.boolean().default(true) });
+export const DEFAULT_MIX = { originalGainDb: 0, ducking: true };
+export const EdlSchema = z.object({
+   clips: z.array(ClipSchema).min(1).max(200),
+   captions: z.array(CaptionSchema).max(500).default([]),
+   audio: z.array(AudioClipSchema).max(50).default([]),
+   mix: MixSchema.default(DEFAULT_MIX),
+});
+export type AudioClip = z.infer<typeof AudioClipSchema>;
+export type Mix = z.infer<typeof MixSchema>;
 export type Clip = z.infer<typeof ClipSchema>;
 export type Edl = z.infer<typeof EdlSchema>;
 
@@ -32,7 +59,7 @@ export const RENDER_FPS = 30;
 export const clipDuration = (c: Pick<Clip, 'inSec' | 'outSec'>) => c.outSec - c.inSec;
 export const edlDuration = (clips: Pick<Clip, 'inSec' | 'outSec'>[]) => clips.reduce((s, c) => s + clipDuration(c), 0);
 
-export type SourceInfo = { kind: 'image' | 'video' | 'audio'; durationSec?: number | null };
+export type SourceInfo = { kind: 'image' | 'video' | 'audio'; durationSec?: number | null; hasAudio?: boolean };
 
 /** Checks an EDL against what the library knows about each source. Returns human-readable problems (empty = ok). */
 export function validateClips(clips: Clip[], sourceOf: (assetId: string) => SourceInfo | undefined): string[] {
@@ -52,9 +79,81 @@ export function validateClips(clips: Clip[], sourceOf: (assetId: string) => Sour
    return problems;
 }
 
+export const ROLE_LABELS: Record<AudioRole, string> = { voice: '내레이션', music: '배경음악' };
+
+/** Checks narration/music tracks against the library and the edit length. Returns human-readable problems. */
+export function validateAudio(audio: AudioClip[], totalSec: number, sourceOf: (assetId: string) => SourceInfo | undefined): string[] {
+   const problems: string[] = [];
+   const seen: Record<AudioRole, number> = { voice: 0, music: 0 };
+   for (const a of audio) {
+      const name = `${ROLE_LABELS[a.role]} ${++seen[a.role]}번`;
+      const src = sourceOf(a.assetId);
+      if (!src) problems.push(`${name}: 라이브러리에 없는 에셋입니다`);
+      else if (src.kind === 'image') problems.push(`${name}: 이미지는 오디오로 쓸 수 없습니다`);
+      else if (src.kind === 'video' && !src.hasAudio) problems.push(`${name}: 소리가 없는 영상입니다`);
+      else if (src.durationSec == null) problems.push(`${name}: 원본 길이를 알 수 없습니다`);
+      else if (a.outSec > src.durationSec + DURATION_SLACK_SEC) problems.push(`${name}: 끝 지점(${a.outSec.toFixed(2)}초)이 원본 길이(${src.durationSec.toFixed(2)}초)를 넘습니다`);
+      if (a.startSec >= totalSec) problems.push(`${name}: 시작(${a.startSec.toFixed(2)}초)이 편집 길이(${totalSec.toFixed(2)}초) 뒤입니다`);
+   }
+   return problems;
+}
+
 export type RenderClip = { file: string; kind: 'image' | 'video'; hasAudio: boolean; inSec: number; outSec: number };
+export type RenderAudio = { file: string; role: AudioRole; startSec: number; inSec: number; outSec: number; gainDb: number };
 
 const sec = (n: number) => n.toFixed(3);
+const gain = (db: number) => (db === 0 ? 'anull' : `volume=${db}dB`);
+const AFMT = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo';
+
+/** Per-clip audio (48 kHz stereo, silence where a clip has none) concatenated into [ac]. Inputs are shared with video when withVideo. */
+function clipAudio(clips: RenderClip[], inputIndex: (i: number) => number): string[] {
+   const filters = clips.map((c, i) => {
+      const dur = sec(clipDuration(c));
+      return c.hasAudio
+         ? `[${inputIndex(i)}:a:0]${AFMT},apad,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`
+         : `anullsrc=r=48000:cl=stereo,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`;
+   });
+   return filters;
+}
+
+/**
+ * Mixes [ac] (the clips' own sound, at mix.originalGainDb) with narration and music placed on the output timeline,
+ * into [am] of exactly totalSec. Music is ducked under narration (sidechain compressor) when mix.ducking, and fades out
+ * over the last 1.5 s. Track inputs start at firstInput.
+ */
+export function audioMix(tracks: RenderAudio[], mix: Mix, totalSec: number, firstInput: number): { inputs: string[]; filters: string[] } {
+   const inputs: string[] = [];
+   const filters: string[] = [`[ac]${gain(mix.originalGainDb)}[orig]`];
+   const labels: Record<AudioRole, string[]> = { voice: [], music: [] };
+   tracks.forEach((t, k) => {
+      const dur = sec(clipDuration(t));
+      inputs.push('-ss', sec(t.inSec), '-t', dur, '-i', t.file);
+      filters.push(`[${firstInput + k}:a:0]${AFMT},atrim=duration=${dur},asetpts=PTS-STARTPTS,${gain(t.gainDb)},adelay=delays=${Math.round(t.startSec * 1000)}:all=1[t${k}]`);
+      labels[t.role].push(`[t${k}]`);
+   });
+   const bus = (role: AudioRole) => {
+      const l = labels[role];
+      if (l.length === 0) return false;
+      filters.push(l.length === 1 ? `${l[0]}anull[${role}]` : `${l.join('')}amix=inputs=${l.length}:duration=longest:normalize=0[${role}]`);
+      return true;
+   };
+   const hasVoice = bus('voice');
+   const hasMusic = bus('music');
+   const mixIn = ['[orig]'];
+   if (hasVoice && hasMusic && mix.ducking) {
+      filters.push('[voice]asplit=2[voicemix][voicekey]', '[voicekey]apad[voicekeyp]', '[music][voicekeyp]sidechaincompress=threshold=0.015:ratio=20:attack=20:release=400[musicd]');
+      mixIn.push('[voicemix]');
+   } else if (hasVoice) {
+      mixIn.push('[voice]');
+   }
+   if (hasMusic) {
+      const fade = Math.min(1.5, totalSec);
+      filters.push(`[${hasVoice && mix.ducking ? 'musicd' : 'music'}]atrim=duration=${sec(totalSec)},afade=t=out:st=${sec(totalSec - fade)}:d=${sec(fade)}[musicf]`);
+      mixIn.push('[musicf]');
+   }
+   filters.push(mixIn.length === 1 ? '[orig]anull[am]' : `${mixIn.join('')}amix=inputs=${mixIn.length}:duration=first:normalize=0:dropout_transition=0[am]`);
+   return { inputs, filters };
+}
 
 /**
  * FFmpeg arguments for a deterministic trim + concat render. Each clip is seeked/trimmed on input,
@@ -74,6 +173,9 @@ export function buildRenderArgs(opts: {
    loudness?: boolean;
    /** Burn an ASS subtitle file (output timeline) using fonts from fontsDir. */
    subtitles?: { file: string; fontsDir: string };
+   /** Narration and music tracks on the output timeline, mixed with the clips' sound. */
+   audio?: RenderAudio[];
+   mix?: Mix;
 }): string[] {
    const { clips, width: W, height: H, fit } = opts;
    const inputs: string[] = [];
@@ -87,15 +189,14 @@ export function buildRenderArgs(opts: {
       if (c.kind === 'image') inputs.push('-loop', '1', '-framerate', String(RENDER_FPS), '-t', dur, '-i', c.file);
       else inputs.push('-ss', sec(c.inSec), '-t', dur, '-i', c.file);
       filters.push(`[${i}:v:0]${scale},setsar=1,fps=${RENDER_FPS},format=yuv420p,trim=duration=${dur},setpts=PTS-STARTPTS[v${i}]`);
-      filters.push(
-         c.hasAudio
-            ? `[${i}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`
-            : `anullsrc=r=48000:cl=stereo,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`
-      );
    });
+   filters.push(...clipAudio(clips, (i) => i));
    filters.push(`${clips.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${clips.length}:v=1:a=1[vc][ac]`);
    filters.push(opts.subtitles ? `[vc]subtitles=filename=${ffFilterPath(opts.subtitles.file)}:fontsdir=${ffFilterPath(opts.subtitles.fontsDir)}[v]` : '[vc]null[v]');
-   filters.push(opts.loudness ? `[ac]${LOUDNORM},aresample=48000[a]` : '[ac]anull[a]');
+   const mixed = audioMix(opts.audio ?? [], opts.mix ?? DEFAULT_MIX, edlDuration(clips), clips.length);
+   inputs.push(...mixed.inputs);
+   filters.push(...mixed.filters);
+   filters.push(opts.loudness ? `[am]${LOUDNORM},aresample=48000[a]` : '[am]anull[a]');
    return [
       '-hide_banner',
       '-loglevel',
@@ -143,23 +244,26 @@ export function progressSeconds(line: string): number | undefined {
 }
 
 /**
- * FFmpeg arguments that mix the edit's audio (same trims and order as the render, silence where a clip has none)
- * and run it through FFmpeg's whisper filter (whisper.cpp), writing SRT on the output timeline.
+ * FFmpeg arguments that mix the edit's audio (same trims and order as the render, silence where a clip has none,
+ * plus narration tracks; music is left out) and run it through FFmpeg's whisper filter (whisper.cpp),
+ * writing SRT on the output timeline.
  */
-export function buildTranscribeArgs(opts: { clips: RenderClip[]; model: string; language: string; srtOut: string }): string[] {
+export function buildTranscribeArgs(opts: { clips: RenderClip[]; voice?: RenderAudio[]; mix?: Mix; model: string; language: string; srtOut: string }): string[] {
    const inputs: string[] = [];
-   const filters: string[] = [];
-   let n = 0;
-   opts.clips.forEach((c, i) => {
-      const dur = sec(clipDuration(c));
-      if (c.hasAudio) {
-         inputs.push('-ss', sec(c.inSec), '-t', dur, '-i', c.file);
-         filters.push(`[${n++}:a:0]aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono,apad,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`);
-      } else {
-         filters.push(`anullsrc=r=16000:cl=mono,aformat=sample_fmts=s16,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`);
-      }
+   const index: number[] = [];
+   opts.clips.forEach((c) => {
+      if (!c.hasAudio) return index.push(-1);
+      index.push(inputs.filter((a) => a === '-i').length);
+      inputs.push('-ss', sec(c.inSec), '-t', sec(clipDuration(c)), '-i', c.file);
    });
-   filters.push(`${opts.clips.map((_, i) => `[a${i}]`).join('')}concat=n=${opts.clips.length}:v=0:a=1[mix]`);
-   filters.push(`[mix]whisper=model=${ffFilterPath(opts.model)}:language=${opts.language}:queue=10:destination=${ffFilterPath(opts.srtOut)}:format=srt[out]`);
+   const filters = clipAudio(opts.clips, (i) => index[i]);
+   filters.push(`${opts.clips.map((_, i) => `[a${i}]`).join('')}concat=n=${opts.clips.length}:v=0:a=1[ac]`);
+   const voice = (opts.voice ?? []).filter((t) => t.role === 'voice');
+   const mixed = audioMix(voice, { ...(opts.mix ?? DEFAULT_MIX), ducking: false }, edlDuration(opts.clips), inputs.filter((a) => a === '-i').length);
+   inputs.push(...mixed.inputs);
+   filters.push(...mixed.filters);
+   filters.push(
+      `[am]aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono,whisper=model=${ffFilterPath(opts.model)}:language=${opts.language}:queue=10:destination=${ffFilterPath(opts.srtOut)}:format=srt[out]`
+   );
    return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-f', 'null', '-progress', 'pipe:1', '-nostats', '-'];
 }

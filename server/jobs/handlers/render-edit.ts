@@ -9,6 +9,7 @@ import { probeMedia } from '../../assets/media-info';
 import { resolveInsideRoots } from '../../paths';
 import { locateTool } from '../../tools';
 import { toAss, validateCaptions } from '../../edit/captions';
+import { ROLE_LABELS, validateAudio, type RenderAudio } from '../../edit/edl';
 import { buildRenderArgs, edlDuration, PRESETS, progressSeconds, validateClips, type Fit, type PresetId, type RenderClip } from '../../edit/edl';
 
 type Deps = { edits: EditRepo; assets: AssetRepo; rendersDir: string; fontsDir: string; roots: () => string[]; env: NodeJS.ProcessEnv };
@@ -33,12 +34,26 @@ export function renderEditHandler(deps: Deps): JobHandler {
       const ffprobe = locateTool('ffprobe', deps.env);
       if (!ffmpeg || !ffprobe) throw new Error('FFmpeg/ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
 
-      const rows = new Map(version.clips.map((c) => [c.assetId, deps.assets.get(c.assetId)]));
+      const rows = new Map([...version.clips, ...version.audio].map((c) => [c.assetId, deps.assets.get(c.assetId)]));
       const problems = validateClips(version.clips, (id) => {
          const r = rows.get(id);
          return r && { kind: r.kind, durationSec: r.duration_sec };
       });
       if (problems.length) throw new Error(problems.join(' / '));
+      const audioProblems = validateAudio(version.audio, edlDuration(version.clips), (id) => {
+         const r = rows.get(id);
+         return r && { kind: r.kind, durationSec: r.duration_sec, hasAudio: r.kind === 'audio' || !!r.audio_codec };
+      });
+      if (audioProblems.length) throw new Error(audioProblems.join(' / '));
+      const audio: RenderAudio[] = [];
+      for (const a of version.audio) {
+         const row = rows.get(a.assetId)!;
+         try {
+            audio.push({ file: await resolveInsideRoots(row.path, deps.roots()), role: a.role, startSec: a.startSec, inSec: a.inSec, outSec: a.outSec, gainDb: a.gainDb });
+         } catch (e) {
+            throw new Error(`${ROLE_LABELS[a.role]} 원본을 읽을 수 없습니다 (${path.basename(row.path)}): ${(e as Error).message}`);
+         }
+      }
 
       const clips: RenderClip[] = [];
       for (const [i, c] of version.clips.entries()) {
@@ -67,7 +82,9 @@ export function renderEditHandler(deps: Deps): JobHandler {
          'info',
          `${version.label} · ${spec.label} · ${fit === 'cover' ? '채우기' : '맞추기'} · 클립 ${clips.length}개 · ${total.toFixed(2)}초` +
             (burn ? ` · 자막 ${version.captions.length}개 입힘` : '') +
-            (loudness === 'platform' ? ' · 음량 -14 LUFS' : '')
+            (loudness === 'platform' ? ' · 음량 -14 LUFS' : '') +
+            (audio.length ? ` · ${audio.map((a) => ROLE_LABELS[a.role]).join(', ')}` : '') +
+            (version.mix.originalGainDb !== 0 ? ` · 원본 소리 ${version.mix.originalGainDb <= -60 ? '끔' : `${version.mix.originalGainDb}dB`}` : '')
       );
       progress(0);
       try {
@@ -79,6 +96,8 @@ export function renderEditHandler(deps: Deps): JobHandler {
                out: partial,
                loudness: loudness === 'platform',
                subtitles: burn ? { file: assFile, fontsDir: deps.fontsDir } : undefined,
+               audio,
+               mix: version.mix,
             }), {
             signal,
             timeoutMs: Math.max(10 * 60_000, total * 60_000),

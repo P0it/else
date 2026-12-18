@@ -32,6 +32,8 @@ import {
    assetThumbUrl,
    renderMediaUrl,
    type Asset,
+   type AudioMix,
+   type AudioTrack,
    type Caption,
    type EditClip,
    type Job,
@@ -43,10 +45,27 @@ import {
 import { formatBytes, formatDuration } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { FIT_LABELS, PRESET_LABELS } from '@/features/labels';
-import { captionProblem, clipFor, clipLength, clipProblem, clipsFromShots, isUsableSource, move, round2, sameCaptions, sameClips, totalLength } from '@/features/project/edit-model';
+import {
+   audioProblem,
+   captionProblem,
+   clipFor,
+   clipLength,
+   clipProblem,
+   clipsFromShots,
+   isUsableSource,
+   move,
+   round2,
+   sameAudio,
+   sameCaptions,
+   sameClips,
+   sameMix,
+   totalLength,
+} from '@/features/project/edit-model';
+import { AudioPanel } from '@/features/project/stages/AudioPanel';
 import { CaptionsPanel } from '@/features/project/stages/CaptionsPanel';
 
 const sec = (n: number) => `${n.toFixed(2)}초`;
+const DEFAULT_MIX: AudioMix = { originalGainDb: 0, ducking: true };
 
 /** Pick a library video/image to append as a clip. Project-linked sources are listed first. */
 function SourceDialog({ open, onOpenChange, assets, linked, onPick }: { open: boolean; onOpenChange: (v: boolean) => void; assets: Asset[]; linked: Set<string>; onPick: (a: Asset) => void }) {
@@ -231,7 +250,7 @@ export function EditStage({ project }: { project: Project }) {
    const rendersQ = useQuery({
       queryKey: ['renders', project.id],
       queryFn: () => api.renders(project.id),
-      refetchInterval: (q) => ([...(q.state.data?.jobs ?? []), ...(q.state.data?.transcriptions ?? [])].some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
+      refetchInterval: (q) => ([...(q.state.data?.jobs ?? []), ...(q.state.data?.transcriptions ?? []), ...(q.state.data?.voiceJobs ?? [])].some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
    });
 
    const versions = useMemo(() => versionsQ.data?.versions ?? [], [versionsQ.data]);
@@ -241,6 +260,8 @@ export function EditStage({ project }: { project: Project }) {
    const [baseId, setBaseId] = useState<string | null>(null);
    const [clips, setClips] = useState<EditClip[]>([]);
    const [captions, setCaptions] = useState<Caption[]>([]);
+   const [audio, setAudio] = useState<AudioTrack[]>([]);
+   const [mix, setMix] = useState<AudioMix>(DEFAULT_MIX);
    const [burnCaptions, setBurnCaptions] = useState(true);
    const [loudness, setLoudness] = useState(true);
    const [selected, setSelected] = useState(0);
@@ -257,23 +278,28 @@ export function EditStage({ project }: { project: Project }) {
          setBaseId(versions[0].id);
          setClips(versions[0].clips);
          setCaptions(versions[0].captions ?? []);
+         setAudio(versions[0].audio ?? []);
+         setMix(versions[0].mix ?? DEFAULT_MIX);
       }
    }, [versions, baseId]);
 
-   const dirty = !sameClips(clips, base?.clips ?? []) || !sameCaptions(captions, base?.captions ?? []);
+   const dirty =
+      !sameClips(clips, base?.clips ?? []) || !sameCaptions(captions, base?.captions ?? []) || !sameAudio(audio, base?.audio ?? []) || !sameMix(mix, base?.mix ?? DEFAULT_MIX);
    const problems = clips.map((c) => clipProblem(c, assetsById.get(c.assetId)));
    const total = totalLength(clips);
-   const hasProblems = problems.some(Boolean) || captions.some((c) => captionProblem(c, total));
+   const hasProblems = problems.some(Boolean) || captions.some((c) => captionProblem(c, total)) || audio.some((t) => audioProblem(t, assetsById.get(t.assetId), total));
    const current = clips[Math.min(selected, clips.length - 1)];
    const currentAsset = current && assetsById.get(current.assetId);
 
    const save = useMutation({
-      mutationFn: () => api.createEdit(project.id, { clips, captions, parentId: base?.id ?? null }),
+      mutationFn: () => api.createEdit(project.id, { clips, captions, audio, mix, parentId: base?.id ?? null }),
       onSuccess: (v) => {
          qc.setQueryData(['edits', project.id], { versions: [v, ...versions] });
          setBaseId(v.id);
          setClips(v.clips);
          setCaptions(v.captions);
+         setAudio(v.audio);
+         setMix(v.mix);
       },
    });
    const render = useMutation({
@@ -290,7 +316,7 @@ export function EditStage({ project }: { project: Project }) {
 
    const guard = (title: string, run: () => void) => {
       if (!dirty) return run();
-      setConfirm({ title, description: '저장하지 않은 클립·자막 변경이 사라집니다. 저장된 버전은 그대로 남습니다.', run });
+      setConfirm({ title, description: '저장하지 않은 클립·자막·소리 변경이 사라집니다. 저장된 버전은 그대로 남습니다.', run });
    };
    const update = (i: number, c: EditClip) => setClips((list) => list.map((x, j) => (j === i ? c : x)));
    const fillFromShots = () => {
@@ -323,6 +349,8 @@ export function EditStage({ project }: { project: Project }) {
                         setBaseId(v.id);
                         setClips(v.clips);
                         setCaptions(v.captions ?? []);
+                        setAudio(v.audio ?? []);
+                        setMix(v.mix ?? DEFAULT_MIX);
                         setSelected(0);
                      })
                   }
@@ -451,6 +479,17 @@ export function EditStage({ project }: { project: Project }) {
                      base={base}
                      dirty={dirty}
                      transcriptions={rendersQ.data?.transcriptions ?? []}
+                  />
+                  <AudioPanel
+                     projectId={project.id}
+                     audio={audio}
+                     onChange={setAudio}
+                     mix={mix}
+                     onMixChange={setMix}
+                     total={total}
+                     assets={assetsQ.data?.assets ?? []}
+                     linked={linked}
+                     voiceJobs={rendersQ.data?.voiceJobs ?? []}
                   />
                </>
             )}

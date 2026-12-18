@@ -2,7 +2,7 @@
 
 Personal Creative OS · Imagine otherwise.
 
-개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M3c** (M2 전체 + 편집 버전·FFmpeg 렌더·MP4, 리뷰·승인·내보내기, 자막·음량 정규화). 남은 M3는 배경음악. 다른 PC에서 이어갈 때는 `docs/HANDOFF.md`.
+개인용 로컬 창작·사업 운영 앱. 현재 단계는 **M3d** (M2 전체 + 편집 버전·FFmpeg 렌더·MP4, 리뷰·승인·내보내기, 자막·음량 정규화, 내레이션·AI 음성·배경음악). 다른 PC에서 이어갈 때는 `docs/HANDOFF.md`.
 
 ## 요구 사항
 - Node 24+, pnpm 10+

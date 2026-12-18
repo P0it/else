@@ -1,4 +1,4 @@
-import type { Asset, Caption, EditClip, Shot } from '@/lib/api';
+import type { Asset, AudioMix, AudioRole, AudioTrack, Caption, EditClip, Shot } from '@/lib/api';
 
 /** Mirrors server/edit/edl.ts limits so problems show before saving (the server validates again). */
 export const MIN_CLIP_SEC = 0.1;
@@ -106,3 +106,32 @@ export function captionsFromSrt(srt: string, total: number): Caption[] {
    }
    return out;
 }
+
+/** Library sources usable as narration or music: audio files, or videos that carry sound. */
+export function isAudioSource(a: Asset) {
+   return a.status === 'ok' && !!a.durationSec && (a.kind === 'audio' || (a.kind === 'video' && !!a.audioCodec));
+}
+
+/** A new track: narration goes after the last narration (or at 0 when no room is left), music from the start; trimmed to the edit length. */
+export function trackFor(a: Asset, role: AudioRole, list: AudioTrack[], total: number): AudioTrack {
+   const last = list.filter((t) => t.role === role).reduce((end, t) => Math.max(end, t.startSec + (t.outSec - t.inSec)), 0);
+   // after the last narration when at least 1 s of the edit is left there; otherwise from the start (move it by hand)
+   const startSec = role === 'voice' && total - last >= 1 ? round2(last) : 0;
+   return { id: newClipId(), assetId: a.id, role, startSec, inSec: 0, outSec: round2(Math.min(a.durationSec ?? 0, Math.max(MIN_CLIP_SEC, total - startSec))), gainDb: role === 'music' ? -6 : 0 };
+}
+
+export function audioProblem(t: AudioTrack, a: Asset | undefined, total: number): string | undefined {
+   if (!a) return '라이브러리에 없는 에셋입니다';
+   if (a.status === 'missing') return '원본 파일을 찾을 수 없습니다';
+   if (!isAudioSource(a)) return '소리가 없는 소스입니다';
+   if (t.outSec - t.inSec < MIN_CLIP_SEC - 1e-9) return `끝은 시작보다 ${MIN_CLIP_SEC}초 이상 뒤여야 합니다`;
+   if (t.inSec < 0 || t.startSec < 0) return '시간은 0 이상이어야 합니다';
+   if (a.durationSec != null && t.outSec > a.durationSec + SLACK) return `끝(${t.outSec.toFixed(2)}초)이 원본 길이(${a.durationSec.toFixed(2)}초)를 넘습니다`;
+   if (t.startSec >= total) return `시작이 편집 길이(${total.toFixed(2)}초) 뒤입니다`;
+   return undefined;
+}
+
+export function sameAudio(a: AudioTrack[], b: AudioTrack[]) {
+   return a.length === b.length && a.every((t, i) => t.assetId === b[i].assetId && t.role === b[i].role && t.startSec === b[i].startSec && t.inSec === b[i].inSec && t.outSec === b[i].outSec && t.gainDb === b[i].gainDb);
+}
+export const sameMix = (a: AudioMix, b: AudioMix) => a.originalGainDb === b.originalGainDb && a.ducking === b.ducking;

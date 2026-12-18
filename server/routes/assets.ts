@@ -62,7 +62,7 @@ export function registerAssetRoutes(app: FastifyInstance, ctx: AppContext, repo:
       if (!row) return reply.code(404).send({ code: 'NOT_FOUND' });
       let real: string;
       try {
-         real = await resolveInsideRoots(row.path, ctx.settings.approvedRoots);
+         real = await resolveInsideRoots(row.path, ctx.mediaRoots());
       } catch (e) {
          if (e instanceof PathError) return reply.code(e.code === 'NOT_FOUND' ? 404 : 403).send({ code: e.code });
          throw e;

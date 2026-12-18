@@ -8,9 +8,11 @@ import type { AssetRepo } from '../assets/repo';
 import type { CreativeRepo } from '../creative/repo';
 import type { EditRepo } from '../edit/repo';
 import type { JobQueue } from '../jobs/queue';
-import { EdlSchema, edlDuration, PRESET_IDS, PRESETS, validateClips } from '../edit/edl';
+import { EdlSchema, edlDuration, PRESET_IDS, PRESETS, validateAudio, validateClips, type SourceInfo } from '../edit/edl';
 import { validateCaptions } from '../edit/captions';
 import type { TranscribeInput } from '../jobs/handlers/transcribe-edit';
+import type { VoiceInput } from '../jobs/handlers/voice-tts';
+import type { TtsEngine, TtsVoice } from '../voice/tts';
 import type { RenderInput } from '../jobs/handlers/render-edit';
 
 const Id = z.object({ id: z.string().uuid() });
@@ -22,6 +24,7 @@ const RenderBody = z.object({
    burnCaptions: z.boolean().default(false),
    loudness: z.enum(['off', 'platform']).default('off'),
 });
+const VoiceBody = z.object({ text: z.string().trim().min(1).max(5000), voiceId: z.string().min(1).max(200), rate: z.number().int().min(-5).max(5).default(0) });
 const TranscribeBody = z.object({ editVersionId: z.string().uuid(), language: z.enum(['ko', 'en', 'auto']) });
 
 export function registerEditRoutes(
@@ -31,7 +34,8 @@ export function registerEditRoutes(
    edits: EditRepo,
    assets: AssetRepo,
    queue: JobQueue,
-   whisperModel: () => string | undefined
+   whisperModel: () => string | undefined,
+   tts: { engine: TtsEngine | null; voices: (signal: AbortSignal) => Promise<TtsVoice[]> }
 ) {
    const projectOf = (params: unknown) => {
       const p = Id.safeParse(params);
@@ -52,11 +56,14 @@ export function registerEditRoutes(
       if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
       const body = VersionBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ code: 'INVALID', message: body.error.issues[0]?.message ?? '편집 내용이 올바르지 않습니다' });
-      const problems = validateClips(body.data.clips, (id) => {
+      const sourceOf = (id: string): SourceInfo | undefined => {
          const a = assets.get(id);
-         return a && { kind: a.kind, durationSec: a.duration_sec };
-      });
+         return a && { kind: a.kind, durationSec: a.duration_sec, hasAudio: a.kind === 'audio' || !!a.audio_codec };
+      };
+      const problems = validateClips(body.data.clips, sourceOf);
       if (problems.length) return reply.code(400).send({ code: 'INVALID_CLIPS', message: problems[0], problems });
+      const audioProblems = validateAudio(body.data.audio, edlDuration(body.data.clips), sourceOf);
+      if (audioProblems.length) return reply.code(400).send({ code: 'INVALID_AUDIO', message: audioProblems[0], problems: audioProblems });
       const captionProblems = validateCaptions(body.data.captions, edlDuration(body.data.clips));
       if (captionProblems.length) return reply.code(400).send({ code: 'INVALID_CAPTIONS', message: captionProblems[0], problems: captionProblems });
       if (body.data.parentId && edits.getVersion(body.data.parentId)?.projectId !== project.id) return reply.code(400).send({ code: 'INVALID_PARENT' });
@@ -71,7 +78,8 @@ export function registerEditRoutes(
       const mine = queue.list(200).filter((j) => (j.input as Partial<RenderInput> | null)?.projectId === project.id);
       const jobs = mine.filter((j) => j.type === 'edit.render').slice(0, 20);
       const transcriptions = mine.filter((j) => j.type === 'edit.transcribe').slice(0, 5);
-      return { renders: edits.listRenders(project.id), jobs, transcriptions };
+      const voiceJobs = mine.filter((j) => j.type === 'voice.tts').slice(0, 5);
+      return { renders: edits.listRenders(project.id), jobs, transcriptions, voiceJobs };
    });
 
    app.post('/api/projects/:id/renders', async (req, reply) => {
@@ -84,6 +92,27 @@ export function registerEditRoutes(
       if (body.data.burnCaptions && version.captions.length === 0) return reply.code(400).send({ code: 'NO_CAPTIONS', message: '이 편집 버전에는 자막이 없습니다' });
       const input: RenderInput = { projectId: project.id, ...body.data };
       return reply.code(201).send({ jobId: queue.enqueue('edit.render', input).id });
+   });
+
+   /** Local speech synthesis: the OS voices (free, nothing leaves the machine). */
+   app.get('/api/voice', async (_req, reply) => {
+      if (!tts.engine) return { engine: null, voices: [] };
+      try {
+         return { engine: tts.engine, voices: await tts.voices(AbortSignal.timeout(30_000)) };
+      } catch (e) {
+         return reply.code(503).send({ code: 'VOICES_UNAVAILABLE', message: `설치된 음성을 읽지 못했습니다: ${(e as Error).message}` });
+      }
+   });
+
+   /** Synthesizes narration from text into a new library asset linked to the project (job). */
+   app.post('/api/projects/:id/voice', async (req, reply) => {
+      const project = projectOf(req.params);
+      if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
+      if (!tts.engine) return reply.code(409).send({ code: 'NO_TTS', message: '이 운영체제에는 로컬 음성 합성이 없습니다' });
+      const body = VoiceBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ code: 'INVALID', message: body.error.issues[0]?.message ?? '입력이 올바르지 않습니다' });
+      const input: VoiceInput = { projectId: project.id, ...body.data };
+      return reply.code(201).send({ jobId: queue.enqueue('voice.tts', input).id });
    });
 
    /** Local speech recognition status. The app never downloads a model by itself. */

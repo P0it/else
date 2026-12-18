@@ -1,6 +1,6 @@
 // Starts web + API for Playwright on isolated ports with a fresh temp workspace.
 // Never touches the owner's real workspace (D:\else-workspace).
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
@@ -16,6 +16,10 @@ copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'c
 mkdirSync(path.join(media, 'edit'), { recursive: true });
 copyFileSync('public/demo-media/clip-neon-alley.mp4', path.join(media, 'edit', 'neon-alley.mp4'));
 copyFileSync('public/demo-media/neon-alley.jpg', path.join(media, 'edit', 'neon-still.jpg'));
+// M3d sound sources: a narration recording (synthetic voice fixture) and 12 s of "music" (a soft tone made by FFmpeg)
+mkdirSync(path.join(media, 'audio'), { recursive: true });
+copyFileSync('tests/fixtures/speech-en.wav', path.join(media, 'audio', 'narration-en.wav'));
+execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=220:d=12', '-af', 'volume=-18dB', '-c:a', 'libmp3lame', '-b:a', '96k', path.join(media, 'audio', 'music-tone.mp3')]);
 
 const env = {
    ...process.env,

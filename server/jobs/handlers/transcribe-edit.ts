@@ -7,7 +7,7 @@ import type { AssetRepo } from '../../assets/repo';
 import type { EditRepo } from '../../edit/repo';
 import { resolveInsideRoots } from '../../paths';
 import { locateTool } from '../../tools';
-import { buildTranscribeArgs, edlDuration, progressSeconds, type RenderClip } from '../../edit/edl';
+import { buildTranscribeArgs, edlDuration, progressSeconds, type RenderAudio, type RenderClip } from '../../edit/edl';
 import { parseSrt } from '../../edit/captions';
 
 type Deps = { edits: EditRepo; assets: AssetRepo; tempDir: string; model: () => string | undefined; roots: () => string[]; env: NodeJS.ProcessEnv };
@@ -40,14 +40,21 @@ export function transcribeEditHandler(deps: Deps): JobHandler {
          }
          clips.push({ file, kind: row.kind as 'image' | 'video', hasAudio: row.kind === 'video' && !!row.audio_codec, inSec: c.inSec, outSec: c.outSec });
       }
-      if (!clips.some((c) => c.hasAudio)) throw new Error('소리가 있는 클립이 없어 인식할 음성이 없습니다');
+      const voice: RenderAudio[] = [];
+      for (const a of version.audio.filter((x) => x.role === 'voice')) {
+         const row = deps.assets.get(a.assetId);
+         if (!row) throw new Error('내레이션: 라이브러리에 없는 에셋입니다');
+         voice.push({ file: await resolveInsideRoots(row.path, deps.roots()), role: 'voice', startSec: a.startSec, inSec: a.inSec, outSec: a.outSec, gainDb: a.gainDb });
+      }
+      const originalAudible = clips.some((c) => c.hasAudio) && version.mix.originalGainDb > -60;
+      if (!originalAudible && voice.length === 0) throw new Error('소리가 있는 클립이나 내레이션이 없어 인식할 음성이 없습니다');
 
       const total = edlDuration(version.clips);
       const srt = path.join(deps.tempDir, `${randomUUID()}.srt`);
       log('info', `${version.label} · ${total.toFixed(2)}초 · 언어 ${language} · 모델 ${path.basename(model)} (로컬)`);
       progress(0);
       try {
-         await runProcess(ffmpeg, buildTranscribeArgs({ clips, model, language, srtOut: srt }), {
+         await runProcess(ffmpeg, buildTranscribeArgs({ clips, voice, mix: version.mix, model, language, srtOut: srt }), {
             signal,
             timeoutMs: Math.max(10 * 60_000, total * 120_000),
             onStdoutLine: (line) => {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db';
-import type { Clip, Fit, PresetId } from './edl';
+import { DEFAULT_MIX, type AudioClip, type Clip, type Fit, type Mix, type PresetId } from './edl';
 import type { Caption } from './captions';
 
 type EditVersionRow = { id: string; project_id: string; parent_id: string | null; number: number; edl: string; note: string; created_at: string };
@@ -35,6 +35,8 @@ const versionDto = (r: EditVersionRow) => ({
    label: `v${r.number}`,
    clips: (JSON.parse(r.edl) as { clips: Clip[] }).clips,
    captions: (JSON.parse(r.edl) as { captions?: Caption[] }).captions ?? [],
+   audio: (JSON.parse(r.edl) as { audio?: AudioClip[] }).audio ?? [],
+   mix: (JSON.parse(r.edl) as { mix?: Mix }).mix ?? DEFAULT_MIX,
    note: r.note,
    createdAt: r.created_at,
 });
@@ -77,7 +79,7 @@ export function createEditRepo(db: Db) {
          return r && versionDto(r);
       },
       /** Versions are append-only snapshots: saving never rewrites an earlier version (renders keep pointing at what they used). */
-      createVersion(projectId: string, input: { clips: Clip[]; captions?: Caption[]; note?: string; parentId?: string | null }) {
+      createVersion(projectId: string, input: { clips: Clip[]; captions?: Caption[]; audio?: AudioClip[]; mix?: Mix; note?: string; parentId?: string | null }) {
          const id = randomUUID();
          const next = ((db.prepare('select max(number) n from edit_versions where project_id = ?').get(projectId) as { n: number | null }).n ?? 0) + 1;
          db.prepare('insert into edit_versions(id, project_id, parent_id, number, edl, note, created_at) values (?, ?, ?, ?, ?, ?, ?)').run(
@@ -85,7 +87,7 @@ export function createEditRepo(db: Db) {
             projectId,
             input.parentId ?? null,
             next,
-            JSON.stringify({ format: 'else.edl/v1', clips: input.clips, captions: input.captions ?? [] }),
+            JSON.stringify({ format: 'else.edl/v1', clips: input.clips, captions: input.captions ?? [], audio: input.audio ?? [], mix: input.mix ?? DEFAULT_MIX }),
             input.note ?? '',
             new Date().toISOString()
          );

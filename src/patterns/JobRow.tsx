@@ -18,6 +18,7 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
    'assets.thumbnail': '썸네일 생성',
    'edit.render': '편집 렌더',
    'edit.transcribe': '자막 음성 인식',
+   'voice.tts': '음성 합성',
    'review.export': '승인본 내보내기',
 };
 

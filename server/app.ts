@@ -23,6 +23,8 @@ import { createEditRepo } from './edit/repo';
 import { renderEditHandler } from './jobs/handlers/render-edit';
 import { exportRenderHandler } from './jobs/handlers/export-render';
 import { transcribeEditHandler } from './jobs/handlers/transcribe-edit';
+import { voiceTtsHandler } from './jobs/handlers/voice-tts';
+import { listVoices, ttsEngine, type TtsEngine, type TtsVoice } from './voice/tts';
 import { createReviewRepo } from './review/repo';
 import { registerReviewRoutes } from './routes/review';
 
@@ -35,12 +37,14 @@ export type AppOptions = {
    toolsEnv?: NodeJS.ProcessEnv;
    /** Fonts for burned-in captions (default: the bundled Pretendard OTFs). */
    fontsDir?: string;
+   /** Local speech synthesis engine (default: by OS). null disables it (tests). */
+   ttsEngine?: TtsEngine | null;
 };
 
 const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
 export const WHISPER_MODEL_FILE = 'ggml-small.bin';
 
-export const VERSION = '0.8.0-m3c';
+export const VERSION = '0.9.0-m3d';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -56,6 +60,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       layout,
       settings: loadSettings(db, { approvedRoots: opts.approvedRoots }),
       tools: createToolsCache({ env: opts.toolsEnv ?? process.env }),
+      mediaRoots: () => [...ctx.settings.approvedRoots, layout.generated],
    };
 
    const env = opts.toolsEnv ?? process.env;
@@ -64,6 +69,17 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       const p = env.ELSE_WHISPER_MODEL || path.join(layout.models, WHISPER_MODEL_FILE);
       return existsSync(p) ? p : undefined;
    };
+   /** OS voices, listed once per process (installing a voice needs an app restart to show up). */
+   const engine = opts.ttsEngine === undefined ? ttsEngine() : opts.ttsEngine;
+   let voiceList: Promise<TtsVoice[]> | null = null;
+   const voices = (signal: AbortSignal) => {
+      if (!engine) return Promise.resolve([]);
+      voiceList ??= listVoices(engine, signal).catch((e) => {
+         voiceList = null;
+         throw e;
+      });
+      return voiceList;
+   };
    const assets = createAssetRepo(db);
    const edits = createEditRepo(db);
    const review = createReviewRepo(db);
@@ -71,8 +87,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const queue = createJobQueue(db, {
       'tools.selftest': selftestHandler(env),
       'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
-      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: () => ctx.settings.approvedRoots, env }),
-      'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: () => ctx.settings.approvedRoots, env }),
+      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
+      'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: ctx.mediaRoots, env }),
+      'voice.tts': voiceTtsHandler({ assets, creative, engine, voices, generatedDir: layout.generated, tempDir: layout.temp, thumbsDir: layout.thumbs, env }),
       'review.export': exportRenderHandler({
          edits,
          review,
@@ -103,7 +120,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerAssetRoutes(app, ctx, assets, queue);
    registerCreativeRoutes(app, creative, assets);
    registerExportBackupRoutes(app, ctx, creative, assets);
-   registerEditRoutes(app, ctx, creative, edits, assets, queue, whisperModel);
+   registerEditRoutes(app, ctx, creative, edits, assets, queue, whisperModel, { engine, voices });
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
    return app;
 }

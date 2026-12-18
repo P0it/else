@@ -9,4 +9,6 @@ export type AppContext = {
    layout: WorkspaceLayout;
    settings: SettingsState;
    tools: (force?: boolean) => Promise<Tools>;
+   /** Where media may be read from: the approved folders plus the app's own generated files. */
+   mediaRoots: () => string[];
 };
