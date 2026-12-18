@@ -77,12 +77,12 @@ test('storyboard: a shot can be reordered with the keyboard', async ({ page }) =
 
 test('pending controls are focusable, explain themselves, and do nothing', async ({ page }) => {
    await pinAll(page);
-   await open(page, '/projects/rain-city/storyboard');
-   const btn = page.getByRole('button', { name: /내보내기/ }).first();
+   await open(page, '/projects/rain-city/script');
+   const btn = page.getByRole('button', { name: /훅 변형 만들기/ }).first();
    await btn.focus();
    await expect(btn).toHaveAttribute('aria-disabled', 'true');
-   await expect(btn).toHaveAccessibleName('내보내기 M3b에서 연결 예정');
-   await expect(page.getByRole('tooltip')).toContainText('M3b에서 연결 예정');
+   await expect(btn).toHaveAccessibleName('훅 변형 만들기 P1에서 연결 예정');
+   await expect(page.getByRole('tooltip')).toContainText('P1에서 연결 예정');
    const before = page.url();
    await page.keyboard.press('Enter');
    expect(page.url()).toBe(before);

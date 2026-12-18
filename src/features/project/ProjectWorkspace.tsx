@@ -6,7 +6,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageHeader } from '@/layouts/PageHeader';
 import { PROJECT_STAGE_TABS, WorkspaceTabList, WorkspaceTabPanel, WorkspaceTabs } from '@/layouts/WorkspaceTabs';
 import { EmptyState } from '@/patterns/EmptyState';
-import { PendingAction } from '@/patterns/PendingAction';
 import { ServerError } from '@/patterns/ServerError';
 import { api, ApiError, type ProjectStage } from '@/lib/api';
 import { STAGE_LABELS } from '@/features/labels';
@@ -14,8 +13,8 @@ import { BriefStage } from '@/features/project/stages/BriefStage';
 import { ScriptStage } from '@/features/project/stages/ScriptStage';
 import { StoryboardStage } from '@/features/project/stages/StoryboardStage';
 import { ProductionStage } from '@/features/project/stages/ProductionStage';
-import { DeferredStage } from '@/features/project/stages/DeferredStage';
 import { EditStage } from '@/features/project/stages/EditStage';
+import { ReviewStage } from '@/features/project/stages/ReviewStage';
 
 const STAGES = PROJECT_STAGE_TABS.map((t) => t.value) as ProjectStage[];
 
@@ -88,7 +87,12 @@ export function ProjectWorkspace() {
                         ))}
                      </SelectContent>
                   </Select>
-                  <PendingAction label="내보내기" milestone="M3b" icon={FileOutput} />
+                  <Button asChild size="xs" variant="outline">
+                     <Link to={`/projects/${project.id}/review`}>
+                        <FileOutput aria-hidden />
+                        내보내기
+                     </Link>
+                  </Button>
                </>
             }
             options={<WorkspaceTabList tabs={PROJECT_STAGE_TABS} label="작업 단계" />}
@@ -110,7 +114,7 @@ export function ProjectWorkspace() {
                <EditStage project={project} />
             </WorkspaceTabPanel>
             <WorkspaceTabPanel value="review" className="h-full overflow-auto">
-               <DeferredStage stage="review" />
+               <ReviewStage project={project} />
             </WorkspaceTabPanel>
          </div>
       </WorkspaceTabs>

@@ -186,7 +186,14 @@ export type Render = {
    durationSec: number;
    sizeBytes: number;
    createdAt: string;
+   approvedAt: string | null;
+   approval: { checklist: ApprovalChecklist; note: string } | null;
+   needsReapproval: boolean;
 };
+export type ApprovalChecklist = { quality: boolean; identity: boolean; rights: boolean; facts: boolean; disclosure: boolean };
+export type ReviewNote = { id: string; renderId: string; atSec: number; text: string; createdAt: string };
+export type ExportRecord = { id: string; projectId: string; renderId: string; editVersionId: string; jobId: string | null; folder: string; file: string; sha256: string; sizeBytes: number; createdAt: string };
+export type ExportTarget = { id: string; label: string; path: string };
 
 export const api = {
    settings: () => request<Settings>('GET', '/api/settings'),
@@ -239,6 +246,14 @@ export const api = {
    createEdit: (projectId: string, input: { clips: EditClip[]; note?: string; parentId?: string | null }) => request<EditVersion>('POST', `/api/projects/${projectId}/edits`, input),
    renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[] }>('GET', `/api/projects/${projectId}/renders`),
    render: (projectId: string, input: { editVersionId: string; preset: RenderPresetId; fit: RenderFit }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/renders`, input),
+
+   notes: (renderId: string) => request<{ notes: ReviewNote[] }>('GET', `/api/renders/${renderId}/notes`),
+   addNote: (renderId: string, input: { atSec: number; text: string }) => request<ReviewNote>('POST', `/api/renders/${renderId}/notes`, input),
+   deleteNote: (id: string) => request<{ ok: true }>('DELETE', `/api/notes/${id}`),
+   approveRender: (renderId: string, input: { checklist: ApprovalChecklist; note?: string }) => request<Render>('POST', `/api/renders/${renderId}/approve`, input),
+   revokeApproval: (renderId: string) => request<Render>('DELETE', `/api/renders/${renderId}/approval`),
+   exports: (projectId: string) => request<{ exports: ExportRecord[]; jobs: Job[]; targets: ExportTarget[] }>('GET', `/api/projects/${projectId}/exports`),
+   exportRender: (projectId: string, input: { renderId: string; target: string }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/exports`, input),
 };
 
 export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];

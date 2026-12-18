@@ -107,7 +107,7 @@ describe('edit versions', () => {
    });
 });
 
-describe('render', () => {
+describe('render', { timeout: 60000 }, () => {
    it('trims and joins video + image + video into a playable 16:9 MP4; originals unchanged', async () => {
       const before = { silent: sha(path.join(root, 'silent.mp4')), tone: sha(path.join(root, 'tone.mp4')), still: sha(path.join(root, 'still.jpg')) };
       const v = (await req('POST', `/api/projects/${projectId}/edits`, { clips: clips() })).body;

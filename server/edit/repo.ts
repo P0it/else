@@ -16,7 +16,13 @@ type RenderRow = {
    duration_sec: number;
    size_bytes: number;
    created_at: string;
+   approved_at: string | null;
+   approval: string | null;
 };
+export type { RenderRow };
+
+export type ApprovalChecklist = { quality: boolean; identity: boolean; rights: boolean; facts: boolean; disclosure: boolean };
+export type Approval = { checklist: ApprovalChecklist; note: string };
 
 const versionDto = (r: EditVersionRow) => ({
    id: r.id,
@@ -30,7 +36,8 @@ const versionDto = (r: EditVersionRow) => ({
 });
 export type EditVersionDto = ReturnType<typeof versionDto>;
 
-const renderDto = (r: RenderRow, versionNumber: number | null) => ({
+/** latestNumber = newest edit version of the project; an approval on an older version needs reapproval. */
+const renderDto = (r: RenderRow, versionNumber: number | null, latestNumber: number | null) => ({
    id: r.id,
    projectId: r.project_id,
    editVersionId: r.edit_version_id,
@@ -44,11 +51,17 @@ const renderDto = (r: RenderRow, versionNumber: number | null) => ({
    durationSec: r.duration_sec,
    sizeBytes: r.size_bytes,
    createdAt: r.created_at,
+   approvedAt: r.approved_at,
+   approval: r.approval ? (JSON.parse(r.approval) as Approval) : null,
+   /** Approved, but a newer edit version exists: the approval does not cover the current edit. */
+   needsReapproval: !!r.approved_at && versionNumber != null && latestNumber != null && versionNumber < latestNumber,
 });
 export type RenderDto = ReturnType<typeof renderDto>;
 
 export function createEditRepo(db: Db) {
    const versionRow = (id: string) => db.prepare('select * from edit_versions where id = ?').get(id) as EditVersionRow | undefined;
+   const latestOf = (projectId: string) => (db.prepare('select max(number) n from edit_versions where project_id = ?').get(projectId) as { n: number | null }).n;
+   const toDto = (r: RenderRow) => renderDto(r, numberOf(r.edit_version_id), latestOf(r.project_id));
    const numberOf = (versionId: string) => (db.prepare('select number from edit_versions where id = ?').get(versionId) as { number: number } | undefined)?.number ?? null;
    return {
       listVersions: (projectId: string) =>
@@ -72,7 +85,7 @@ export function createEditRepo(db: Db) {
          );
          return versionDto(versionRow(id)!);
       },
-      insertRender(r: Omit<RenderRow, 'created_at'>) {
+      insertRender(r: Omit<RenderRow, 'created_at' | 'approved_at' | 'approval'>) {
          db.prepare(
             'insert into renders(id, project_id, edit_version_id, job_id, preset, fit, file, width, height, duration_sec, size_bytes, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
          ).run(r.id, r.project_id, r.edit_version_id, r.job_id, r.preset, r.fit, r.file, r.width, r.height, r.duration_sec, r.size_bytes, new Date().toISOString());
@@ -81,10 +94,14 @@ export function createEditRepo(db: Db) {
          return db.prepare('select * from renders where id = ?').get(id) as RenderRow | undefined;
       },
       listRenders: (projectId: string) =>
-         (db.prepare('select * from renders where project_id = ? order by created_at desc, rowid desc').all(projectId) as RenderRow[]).map((r) =>
-            renderDto(r, numberOf(r.edit_version_id))
-         ),
-      renderDto: (r: RenderRow) => renderDto(r, numberOf(r.edit_version_id)),
+         (db.prepare('select * from renders where project_id = ? order by created_at desc, rowid desc').all(projectId) as RenderRow[]).map(toDto),
+      renderDto: toDto,
+      approveRender(id: string, approval: Approval) {
+         db.prepare('update renders set approved_at = ?, approval = ? where id = ?').run(new Date().toISOString(), JSON.stringify(approval), id);
+      },
+      revokeApproval(id: string) {
+         db.prepare('update renders set approved_at = null, approval = null where id = ?').run(id);
+      },
    };
 }
 export type EditRepo = ReturnType<typeof createEditRepo>;

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { CreativeRepo } from '../creative/repo';
 import type { AssetRepo } from '../assets/repo';
 import type { AppContext } from '../context';
+import { slug, stamp } from '../names';
 
 const BRIEF_LABELS: [string, string][] = [
    ['audience', '대상 시청자'],
@@ -15,10 +16,6 @@ const BRIEF_LABELS: [string, string][] = [
    ['budget', '예산'],
    ['boundaries', '창작 경계'],
 ];
-const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-/** Folder-safe slug that keeps Korean letters (strips Windows-reserved and control characters). */
-// eslint-disable-next-line no-control-regex
-const slug = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
 
 export function registerExportBackupRoutes(app: FastifyInstance, ctx: AppContext, repo: CreativeRepo, assets: AssetRepo) {
    /** Manual export (PRD FR-02): editable Markdown brief + prompts and a full JSON snapshot. Writes only inside workspace/exports. */

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { ESLint } from 'eslint';
 
 const eslint = new ESLint({ cwd: process.cwd() });
@@ -10,6 +10,9 @@ async function ruleErrors(code: string, filePath = 'src/features/demo/Demo.tsx')
 }
 
 describe('else-ui/no-raw-visual-values', () => {
+   // The first lint loads the whole config (plugins, TypeScript parser): pay that once, outside the per-test timeout.
+   beforeAll(() => eslint.lintText('export {};', { filePath: 'src/features/demo/Warmup.tsx' }), 120_000);
+
    it('flags arbitrary hex background class', async () => {
       expect(await ruleErrors(`export const A = () => <div className="bg-[#121214]" />;`)).toHaveLength(1);
    });

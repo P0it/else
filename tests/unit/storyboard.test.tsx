@@ -76,12 +76,6 @@ it('edit stage without a saved version starts empty and cannot render or save', 
    expect(screen.getByText('아직 렌더한 결과가 없습니다.')).toBeInTheDocument();
 });
 
-it('review stage is still honest about not being connected yet', async () => {
-   fakeApi(routes());
-   renderScreen(<ProjectWorkspace />, { path: PATH, at: `/projects/${P.id}/review` });
-   expect(await screen.findByRole('heading', { name: '리뷰는 M3b에서 연결됩니다' })).toBeInTheDocument();
-});
-
 it('unknown project shows a not-found state', async () => {
    fakeApi({ ...EMPTY_API, [`GET /api/projects/${uuid(999)}`]: () => ({ status: 404, body: { code: 'NOT_FOUND' } }) });
    renderScreen(<ProjectWorkspace />, { path: PATH, at: `/projects/${uuid(999)}/brief` });

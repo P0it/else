@@ -40,15 +40,9 @@ import {
 } from '@/lib/api';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { FIT_LABELS, PRESET_LABELS } from '@/features/labels';
 import { clipFor, clipLength, clipProblem, clipsFromShots, isUsableSource, move, round2, sameClips, totalLength } from '@/features/project/edit-model';
 
-const PRESET_LABELS: Record<RenderPresetId, string> = {
-   '16:9-1080': '16:9 · 1080p',
-   '16:9-720': '16:9 · 720p',
-   '9:16-1080': '9:16 · 1080p',
-   '9:16-720': '9:16 · 720p',
-};
-const FIT_LABELS: Record<RenderFit, string> = { contain: '맞추기 (여백)', cover: '채우기 (가운데 자르기)' };
 const sec = (n: number) => `${n.toFixed(2)}초`;
 
 /** Pick a library video/image to append as a clip. Project-linked sources are listed first. */

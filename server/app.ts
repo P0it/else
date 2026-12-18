@@ -18,6 +18,9 @@ import { registerExportBackupRoutes } from './routes/export-backup';
 import { registerEditRoutes } from './routes/edit';
 import { createEditRepo } from './edit/repo';
 import { renderEditHandler } from './jobs/handlers/render-edit';
+import { exportRenderHandler } from './jobs/handlers/export-render';
+import { createReviewRepo } from './review/repo';
+import { registerReviewRoutes } from './routes/review';
 
 export type AppOptions = {
    workspace: string;
@@ -28,7 +31,7 @@ export type AppOptions = {
    toolsEnv?: NodeJS.ProcessEnv;
 };
 
-export const VERSION = '0.6.0-m3a';
+export const VERSION = '0.7.0-m3b';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -49,10 +52,23 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const env = opts.toolsEnv ?? process.env;
    const assets = createAssetRepo(db);
    const edits = createEditRepo(db);
+   const review = createReviewRepo(db);
+   const creative = createCreativeRepo(db);
    const queue = createJobQueue(db, {
       'tools.selftest': selftestHandler(env),
       'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
       'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, roots: () => ctx.settings.approvedRoots, env }),
+      'review.export': exportRenderHandler({
+         edits,
+         review,
+         creative,
+         assets,
+         rendersDir: layout.renders,
+         exportsDir: layout.exports,
+         roots: () => ctx.settings.approvedRoots,
+         env,
+         ffmpegVersion: async () => (await ctx.tools()).ffmpeg.version,
+      }),
    });
    const interrupted = queue.recoverInterrupted();
    if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
@@ -70,9 +86,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerSettingsRoutes(app, ctx);
    registerJobRoutes(app, queue);
    registerAssetRoutes(app, ctx, assets, queue);
-   const creative = createCreativeRepo(db);
    registerCreativeRoutes(app, creative, assets);
    registerExportBackupRoutes(app, ctx, creative, assets);
    registerEditRoutes(app, ctx, creative, edits, assets, queue);
+   registerReviewRoutes(app, ctx, creative, edits, review, queue);
    return app;
 }

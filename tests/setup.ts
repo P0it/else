@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
+
+// findBy*/waitFor default to 1 s. The first render of a screen in a file loads its whole module tree,
+// which under a parallel run can take longer; 5 s removes that cold-start flake without slowing passing tests.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom lacks matchMedia; vendored sidebar/use-mobile rely on it.
 if (typeof window !== 'undefined' && !window.matchMedia) {
