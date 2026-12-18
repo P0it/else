@@ -3,10 +3,9 @@
 마지막 작업: 2026-12-18. 상세 근거와 결정은 `DECISIONS.md`, 원래 요구사항은 `else-handoff-v03/`.
 
 ## 현재 상태
-- M0, M1a, M1b, M2a(로컬 서버), M2b(에셋 가져오기), M2c(아이디어·프로젝트·디렉터 실데이터), M2d(내보내기·백업)까지 모두 `main`에 병합됨.
-- M3a(편집 버전, FFmpeg 렌더, MP4 16:9/9:16), M3b(리뷰·승인·내보내기), M3c(자막·음량)까지 `main`에 병합됨(2026-12-18). 상세는 `DECISIONS.md` 각 단계.
-- M3d(내레이션 파일·이 PC 음성 합성·외부 음성 서비스 핸드오프, 배경음악·덕킹·원래 소리 크기): 브랜치 `m3d-sound`. 상세는 `DECISIONS.md` M3d.
-- 음성 인식 모델은 git에 없다. Mac에서도 `workspace/models/ggml-small.bin`을 받아 둔다(아래).
+- M0 ~ M2d, M3a(편집 버전·FFmpeg 렌더), M3b(리뷰·승인·내보내기), M3c(자막·음량), M3d(내레이션·AI 음성·배경음악)까지 모두 `main`에 병합됨(2026-12-18). 단계별 근거와 결정은 `DECISIONS.md`.
+- 지금 앱으로 할 수 있는 흐름: 아이디어 → 프로젝트(브리프·스크립트·샷) → 생성물 핸드오프·가져오기 → 편집(클립 자르기·순서, 자막, 내레이션·음악) → 렌더(16:9/9:16, 자막 입히기, -14 LUFS) → 리뷰(메모·A/B 비교·승인 체크리스트) → 내보내기(MP4 + SRT + manifest.json).
+- git에 없는 것: `workspace/`(DB, 썸네일, 렌더, 내보내기, 합성 음성), 음성 인식 모델. 다른 PC에서는 아래대로 다시 준비한다.
 
 ## Mac 준비
 ```bash
@@ -20,6 +19,7 @@ claude                             # 공식 Claude CLI 로그인 확인 (/login)
 - 작업 폴더(DB, 썸네일, 내보내기, 백업)는 프로젝트 안 `workspace/`에 자동 생성된다. git에는 올라가지 않는다. 다른 곳을 쓰려면 `ELSE_WORKSPACE`를 지정한다.
 - 기본 허용 폴더는 Mac에서 `~/Movies`, `~/Pictures`로 첫 실행 때 기록된다. 설정 화면에서 바꾼다.
 - 음성 인식 모델(선택, 약 466MB): `mkdir -p workspace/models && curl -fL -o workspace/models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin` → SHA-256이 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`인지 확인. Homebrew FFmpeg에 `whisper` 필터가 있는지 `ffmpeg -filters | grep whisper`로 확인한다(없으면 음성 인식만 실패하고 나머지는 동작).
+- 한국어 음성 합성(이 PC 음성): macOS는 `say`를 쓴다. 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기 → 시스템 음성에서 한국어 음성(Yuna 등)을 내려받아 둔다. `say -v '?' | grep ko_KR`로 확인. 앱은 서버 시작 뒤 처음 목록을 읽을 때 한 번만 읽으므로, 음성을 추가했으면 `pnpm dev`를 다시 시작한다.
 - FFmpeg는 PATH(`/opt/homebrew/bin`)에서 찾는다. 다른 위치면 `FFMPEG_PATH`, `FFPROBE_PATH`를 지정한다.
 - 기존 데이터 옮기기(선택): Windows PC에서 설정 → "지금 백업" → 생성된 `workspace/backups/*.db`를 Mac으로 복사 → 앱을 끈 상태에서 `pnpm restore <파일>`. 에셋은 원본 경로를 참조하므로 Mac에서는 라이브러리의 "파일 없음 → 다시 연결"로 경로를 맞추거나 다시 가져온다.
 
@@ -31,7 +31,8 @@ pnpm lint && pnpm typecheck
 pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 ```
 - **스크린샷 베이스라인은 OS별로 따로 저장된다** (`tests/e2e/__screenshots__/<platform>/`). 저장소에는 Windows(`win32`) 세트만 있다. Mac 첫 실행에서는 `darwin` 세트가 없어 스크린샷 테스트가 실패한다. 화면을 눈으로 확인한 뒤 `pnpm test:e2e:update`로 Mac 세트를 만들고 커밋한다. Windows 세트는 그대로 남는다.
-- 실제 흐름 e2e(`m2b.spec`, `m2c.spec`)는 1440 프로젝트에서만 돈다. 6개 skipped는 정상이다.
+- 실제 흐름 e2e(`m2b`~`m3d.spec`)는 1440 프로젝트에서만 돈다. 17개 skipped는 정상이다.
+- 음성 인식 서버 테스트는 모델 파일이 있을 때만, 음성 합성 서버 테스트는 한국어 OS 음성이 있을 때만 돈다(없으면 건너뜀).
 - Windows 전용 경로 테스트(드라이브 문자 등)는 Mac에서 자동으로 건너뛴다.
 
 ## 마지막 확인된 결과 (Windows 11, 2026-12-18, Node 24.22.3, FFmpeg 8.1.1)
@@ -39,11 +40,22 @@ pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 - 전체 e2e 139 passed / 17 skipped (M3d 기준).
 - Mac에서는 아직 한 번도 실행하지 않았다. 첫 실행에서 플랫폼 차이로 실패하는 테스트가 있으면 그것부터 확인한다.
 
-## 다음 할 일
-1. Mac에서 `pnpm test`, `pnpm test:e2e` 실행 → 플랫폼 차이 수정 → darwin 스크린샷 세트 생성.
-2. 실제 사람 목소리(한국어) 영상으로 음성 인식 품질 확인.
-3. Mac에서 이 PC 음성(`say`, 한국어 Yuna) 합성 확인.
-4. 외부 AI 음성 API 직접 연결이 필요하면 서비스 선택 → 키 보관·비용 확인 절차 정한 뒤 어댑터로 추가.
+## 다음 할 일 (우선순위 순)
+1. **Mac 첫 실행 점검**
+   - `pnpm test`, `pnpm test:e2e` → 플랫폼 차이로 실패하는 테스트 수정.
+   - darwin 스크린샷 세트: 화면을 눈으로 확인한 뒤 `pnpm test:e2e:update` → 커밋.
+   - Homebrew FFmpeg에 `whisper`, `subtitles`, `loudnorm`, `sidechaincompress` 필터가 있는지 `ffmpeg -filters`로 확인. `whisper`가 없으면 음성 인식만 안 되고 나머지는 동작한다(대안: whisper 포함 빌드 설치).
+   - `say` 한국어 음성으로 "AI 음성 만들기"가 되는지(Windows에서만 검증됨).
+2. **M4 — 실제 영상 2편 만들기 (PRD 마일스톤)**: 소유자가 직접 앱으로 두 편을 만들며 품질·걸린 시간·비용을 기록하고, 불편한 점을 고친다. P1로 넘어가기 전 관문.
+   - 실제 사람 목소리(한국어) 영상으로 자막 음성 인식 품질 확인. 지금까지는 합성 음성으로만 확인했다.
+3. **M3 남은 것 (PRD FR-05)**
+   - 대본(음성 인식 결과) 미리보기와 컷 제안 → 적용/되돌리기. 아직 없다.
+   - 편집 화면 미리보기에서 자막·내레이션·음악을 함께 듣고 보기. 지금은 렌더 결과에서만 확인된다.
+   - OTIO/FCPXML 내보내기는 실제 편집기에서 검증될 때만(PRD).
+4. **선택**
+   - 외부 AI 음성 API 직접 연결: 서비스(ElevenLabs, Typecast, 클로바더빙 등)를 고르고 키 보관·비용 확인 절차를 정한 뒤 어댑터로 추가. 지금은 수동 핸드오프로 쓴다.
+   - 덕킹 강도 조절 UI(지금은 고정값).
+5. 그 뒤 P1(FR-08 Growth: 변형 계보, 캡션·해시태그 내보내기, 플랫폼별 안전 영역, 게시 URL·지표 수동 기록).
 
 ## 작업 방식 메모 (소유자 선호)
 - 스킬·플러그인 절차와 서브에이전트는 쓰지 않는다. 판단해서 바로 진행한다.
