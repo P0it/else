@@ -48,7 +48,7 @@ describe('render arguments', () => {
       expect(graph).toContain('anullsrc=r=48000:cl=stereo,atrim=duration=2.000');
       expect(graph).toContain('[2:a:0]aresample=48000');
       expect(graph).toContain('crop=1080:1920');
-      expect(graph).toMatch(/\[v0\]\[a0\]\[v1\]\[a1\]\[v2\]\[a2\]concat=n=3:v=1:a=1\[v\]\[a\]$/);
+      expect(graph).toMatch(/\[v0\]\[a0\]\[v1\]\[a1\]\[v2\]\[a2\]concat=n=3:v=1:a=1\[vc\]\[ac\];\[vc\]null\[v\];\[ac\]anull\[a\]$/);
    });
 
    it('never invokes a shell and writes a faststart MP4', () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CaptionSchema, ffFilterPath } from './captions';
 
 export const MIN_CLIP_SEC = 0.1;
 /** Tolerance when checking a clip's out point against the probed source duration (container rounding). */
@@ -13,7 +14,7 @@ export const ClipSchema = z
       outSec: z.number().finite().positive(),
    })
    .refine((c) => c.outSec - c.inSec >= MIN_CLIP_SEC - 1e-9, { message: `클립은 ${MIN_CLIP_SEC}초 이상이어야 합니다` });
-export const EdlSchema = z.object({ clips: z.array(ClipSchema).min(1).max(200) });
+export const EdlSchema = z.object({ clips: z.array(ClipSchema).min(1).max(200), captions: z.array(CaptionSchema).max(500).default([]) });
 export type Clip = z.infer<typeof ClipSchema>;
 export type Edl = z.infer<typeof EdlSchema>;
 
@@ -60,7 +61,20 @@ const sec = (n: number) => n.toFixed(3);
  * scaled to the preset (fit = letterbox, cover = center crop), normalized to RENDER_FPS / yuv420p / 48 kHz stereo,
  * and padded with silence when the source has no audio. Writes progress key=value lines to stdout.
  */
-export function buildRenderArgs(opts: { clips: RenderClip[]; width: number; height: number; fit: Fit; out: string }): string[] {
+/** Platform loudness target (EBU R128 single pass): -14 LUFS integrated, -1.5 dBTP, LRA 11. */
+export const LOUDNORM = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+
+export function buildRenderArgs(opts: {
+   clips: RenderClip[];
+   width: number;
+   height: number;
+   fit: Fit;
+   out: string;
+   /** Normalize the mixed audio to the platform loudness target. */
+   loudness?: boolean;
+   /** Burn an ASS subtitle file (output timeline) using fonts from fontsDir. */
+   subtitles?: { file: string; fontsDir: string };
+}): string[] {
    const { clips, width: W, height: H, fit } = opts;
    const inputs: string[] = [];
    const filters: string[] = [];
@@ -79,7 +93,9 @@ export function buildRenderArgs(opts: { clips: RenderClip[]; width: number; heig
             : `anullsrc=r=48000:cl=stereo,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`
       );
    });
-   filters.push(`${clips.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${clips.length}:v=1:a=1[v][a]`);
+   filters.push(`${clips.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${clips.length}:v=1:a=1[vc][ac]`);
+   filters.push(opts.subtitles ? `[vc]subtitles=filename=${ffFilterPath(opts.subtitles.file)}:fontsdir=${ffFilterPath(opts.subtitles.fontsDir)}[v]` : '[vc]null[v]');
+   filters.push(opts.loudness ? `[ac]${LOUDNORM},aresample=48000[a]` : '[ac]anull[a]');
    return [
       '-hide_banner',
       '-loglevel',
@@ -124,4 +140,26 @@ export function buildRenderArgs(opts: { clips: RenderClip[]; width: number; heig
 export function progressSeconds(line: string): number | undefined {
    const m = /^out_time_(?:us|ms)=(\d+)$/.exec(line.trim());
    return m ? Number(m[1]) / 1_000_000 : undefined;
+}
+
+/**
+ * FFmpeg arguments that mix the edit's audio (same trims and order as the render, silence where a clip has none)
+ * and run it through FFmpeg's whisper filter (whisper.cpp), writing SRT on the output timeline.
+ */
+export function buildTranscribeArgs(opts: { clips: RenderClip[]; model: string; language: string; srtOut: string }): string[] {
+   const inputs: string[] = [];
+   const filters: string[] = [];
+   let n = 0;
+   opts.clips.forEach((c, i) => {
+      const dur = sec(clipDuration(c));
+      if (c.hasAudio) {
+         inputs.push('-ss', sec(c.inSec), '-t', dur, '-i', c.file);
+         filters.push(`[${n++}:a:0]aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono,apad,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`);
+      } else {
+         filters.push(`anullsrc=r=16000:cl=mono,aformat=sample_fmts=s16,atrim=duration=${dur},asetpts=PTS-STARTPTS[a${i}]`);
+      }
+   });
+   filters.push(`${opts.clips.map((_, i) => `[a${i}]`).join('')}concat=n=${opts.clips.length}:v=0:a=1[mix]`);
+   filters.push(`[mix]whisper=model=${ffFilterPath(opts.model)}:language=${opts.language}:queue=10:destination=${ffFilterPath(opts.srtOut)}:format=srt[out]`);
+   return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-f', 'null', '-progress', 'pipe:1', '-nostats', '-'];
 }

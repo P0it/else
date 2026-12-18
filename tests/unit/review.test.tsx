@@ -26,6 +26,8 @@ const render = (n: number, over: Partial<Render> = {}): Render => ({
    approvedAt: null,
    approval: null,
    needsReapproval: false,
+   captionsBurned: false,
+   loudness: 'off',
    ...over,
 });
 const routes = (renders: Render[], extra = {}) => ({

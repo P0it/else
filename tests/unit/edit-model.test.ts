@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, Shot } from '@/lib/api';
-import { clipFor, clipProblem, clipsFromShots, move, sameClips, totalLength } from '@/features/project/edit-model';
+import { captionProblem, captionsFromSrt, clipFor, clipProblem, clipsFromShots, move, nextCaption, sameCaptions, sameClips, totalLength } from '@/features/project/edit-model';
 
 const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
    id,
@@ -72,5 +72,34 @@ describe('edit model', () => {
       expect(sameClips([{ id: '1', assetId: 'a', inSec: 0, outSec: 1 }], [{ id: '2', assetId: 'a', inSec: 0, outSec: 1 }])).toBe(true);
       expect(move([1, 2, 3], 0, 2)).toEqual([2, 3, 1]);
       expect(move([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
+   });
+});
+
+describe('caption model', () => {
+   const cap = (startSec: number, endSec: number, text = '자막') => ({ id: `${startSec}`, startSec, endSec, text });
+
+   it('flags empty text, too-short cues and cues past the edit length', () => {
+      expect(captionProblem(cap(0, 1), 5)).toBeUndefined();
+      expect(captionProblem(cap(0, 1, '  '), 5)).toMatch(/내용/);
+      expect(captionProblem(cap(1, 1.1), 5)).toMatch(/0.2초/);
+      expect(captionProblem(cap(4, 6), 5)).toMatch(/편집 길이/);
+   });
+
+   it('adds the next caption after the last one, inside the edit', () => {
+      expect(nextCaption([], 5)).toMatchObject({ startSec: 0, endSec: 2, text: '' });
+      expect(nextCaption([cap(0, 4.5)], 5)).toMatchObject({ startSec: 4.5, endSec: 5 });
+      expect(nextCaption([cap(0, 5)], 5)).toMatchObject({ startSec: 4.8, endSec: 5 });
+   });
+
+   it('imports SRT, clips cues to the edit length and drops unusable ones', () => {
+      const srt = '\uFEFF1\r\n00:00:00,500 --> 00:00:02,000\r\n안녕\r\n둘째 줄\r\n\r\n2\r\n00:00:04,900 --> 00:00:08,000\r\n끝\r\n\r\n3\r\n00:00:05,500 --> 00:00:06,000\r\n밖\r\n';
+      const list = captionsFromSrt(srt, 5);
+      expect(list.map(({ startSec, endSec, text }) => ({ startSec, endSec, text }))).toEqual([{ startSec: 0.5, endSec: 2, text: '안녕\n둘째 줄' }]);
+      expect(captionsFromSrt('not srt', 5)).toEqual([]);
+   });
+
+   it('compares caption lists by timing and text', () => {
+      expect(sameCaptions([cap(0, 1)], [{ ...cap(0, 1), id: 'other' }])).toBe(true);
+      expect(sameCaptions([cap(0, 1)], [cap(0, 1, '다름')])).toBe(false);
    });
 });

@@ -5,8 +5,9 @@
 ## 현재 상태
 - M0, M1a, M1b, M2a(로컬 서버), M2b(에셋 가져오기), M2c(아이디어·프로젝트·디렉터 실데이터), M2d(내보내기·백업)까지 모두 `main`에 병합됨.
 - M3a(편집 버전, FFmpeg 렌더, MP4 16:9/9:16): 브랜치 `m3a-edit-render`. 상세는 `DECISIONS.md` M3a.
-- M3b(리뷰·메모·승인 체크리스트·검증된 내보내기와 매니페스트): 브랜치 `m3b-review-export` (M3a 위). 전체 서버 테스트·전체 e2e·스크린샷 기준 이미지 확인이 남아 있다(`DECISIONS.md` M3b 검증 상태).
-- 다음 단계는 M3c(자막·오디오 레벨).
+- M3b(리뷰·메모·승인 체크리스트·검증된 내보내기와 매니페스트): 브랜치 `m3b-review-export` (M3a 위). M3c 단계에서 전체 테스트로 함께 확인했다.
+- M3c(자막: 직접 입력·SRT·로컬 음성 인식, 자막 입히기, 음량 -14 LUFS, 내보내기 SRT): 브랜치 `m3c-captions-audio` (M3b 위). 상세는 `DECISIONS.md` M3c.
+- 음성 인식 모델은 git에 없다. Mac에서도 `workspace/models/ggml-small.bin`을 받아 둔다(아래).
 
 ## Mac 준비
 ```bash
@@ -19,6 +20,7 @@ claude                             # 공식 Claude CLI 로그인 확인 (/login)
 ```
 - 작업 폴더(DB, 썸네일, 내보내기, 백업)는 프로젝트 안 `workspace/`에 자동 생성된다. git에는 올라가지 않는다. 다른 곳을 쓰려면 `ELSE_WORKSPACE`를 지정한다.
 - 기본 허용 폴더는 Mac에서 `~/Movies`, `~/Pictures`로 첫 실행 때 기록된다. 설정 화면에서 바꾼다.
+- 음성 인식 모델(선택, 약 466MB): `mkdir -p workspace/models && curl -fL -o workspace/models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin` → SHA-256이 `1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b`인지 확인. Homebrew FFmpeg에 `whisper` 필터가 있는지 `ffmpeg -filters | grep whisper`로 확인한다(없으면 음성 인식만 실패하고 나머지는 동작).
 - FFmpeg는 PATH(`/opt/homebrew/bin`)에서 찾는다. 다른 위치면 `FFMPEG_PATH`, `FFPROBE_PATH`를 지정한다.
 - 기존 데이터 옮기기(선택): Windows PC에서 설정 → "지금 백업" → 생성된 `workspace/backups/*.db`를 Mac으로 복사 → 앱을 끈 상태에서 `pnpm restore <파일>`. 에셋은 원본 경로를 참조하므로 Mac에서는 라이브러리의 "파일 없음 → 다시 연결"로 경로를 맞추거나 다시 가져온다.
 
@@ -34,14 +36,14 @@ pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 - Windows 전용 경로 테스트(드라이브 문자 등)는 Mac에서 자동으로 건너뛴다.
 
 ## 마지막 확인된 결과 (Windows 11, 2026-12-18, Node 24.22.3, FFmpeg 8.1.1)
-- 단위·서버 181 passed, lint 0, typecheck 0.
-- 전체 e2e 132 passed / 10 skipped (M3a 기준).
+- 화면(unit) 135 passed, 서버 70 passed, lint 0, typecheck 0 (M3c 기준).
+- 전체 e2e 137 passed / 15 skipped (M3c 기준).
 - Mac에서는 아직 한 번도 실행하지 않았다. 첫 실행에서 플랫폼 차이로 실패하는 테스트가 있으면 그것부터 확인한다.
 
 ## 다음 할 일
 1. Mac에서 `pnpm test`, `pnpm test:e2e` 실행 → 플랫폼 차이 수정 → darwin 스크린샷 세트 생성.
-2. M3b 마무리: PC가 한가할 때 `pnpm test`, `pnpm test:e2e` 전체 실행. 헤더 "내보내기" 버튼 변경으로 프로젝트 화면 스크린샷 차이가 나면 화면 확인 후 기준 이미지 갱신.
-3. M3c: 자막(로컬 ASR), 오디오 레벨, 배경음악.
+2. 실제 사람 목소리(한국어) 영상으로 음성 인식 품질 확인.
+3. 남은 M3: 배경음악 트랙(권리 확인 포함). 그 뒤 M3a~M3c 브랜치를 `main`에 병합(소유자 확인 후).
 
 ## 작업 방식 메모 (소유자 선호)
 - 스킬·플러그인 절차와 서브에이전트는 쓰지 않는다. 판단해서 바로 진행한다.

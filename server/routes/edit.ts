@@ -8,14 +8,31 @@ import type { AssetRepo } from '../assets/repo';
 import type { CreativeRepo } from '../creative/repo';
 import type { EditRepo } from '../edit/repo';
 import type { JobQueue } from '../jobs/queue';
-import { EdlSchema, PRESET_IDS, PRESETS, validateClips } from '../edit/edl';
+import { EdlSchema, edlDuration, PRESET_IDS, PRESETS, validateClips } from '../edit/edl';
+import { validateCaptions } from '../edit/captions';
+import type { TranscribeInput } from '../jobs/handlers/transcribe-edit';
 import type { RenderInput } from '../jobs/handlers/render-edit';
 
 const Id = z.object({ id: z.string().uuid() });
 const VersionBody = EdlSchema.extend({ note: z.string().max(500).optional(), parentId: z.string().uuid().nullable().optional() });
-const RenderBody = z.object({ editVersionId: z.string().uuid(), preset: z.enum(PRESET_IDS), fit: z.enum(['contain', 'cover']) });
+const RenderBody = z.object({
+   editVersionId: z.string().uuid(),
+   preset: z.enum(PRESET_IDS),
+   fit: z.enum(['contain', 'cover']),
+   burnCaptions: z.boolean().default(false),
+   loudness: z.enum(['off', 'platform']).default('off'),
+});
+const TranscribeBody = z.object({ editVersionId: z.string().uuid(), language: z.enum(['ko', 'en', 'auto']) });
 
-export function registerEditRoutes(app: FastifyInstance, ctx: AppContext, creative: CreativeRepo, edits: EditRepo, assets: AssetRepo, queue: JobQueue) {
+export function registerEditRoutes(
+   app: FastifyInstance,
+   ctx: AppContext,
+   creative: CreativeRepo,
+   edits: EditRepo,
+   assets: AssetRepo,
+   queue: JobQueue,
+   whisperModel: () => string | undefined
+) {
    const projectOf = (params: unknown) => {
       const p = Id.safeParse(params);
       return p.success ? creative.getProject(p.data.id) : undefined;
@@ -40,6 +57,8 @@ export function registerEditRoutes(app: FastifyInstance, ctx: AppContext, creati
          return a && { kind: a.kind, durationSec: a.duration_sec };
       });
       if (problems.length) return reply.code(400).send({ code: 'INVALID_CLIPS', message: problems[0], problems });
+      const captionProblems = validateCaptions(body.data.captions, edlDuration(body.data.clips));
+      if (captionProblems.length) return reply.code(400).send({ code: 'INVALID_CAPTIONS', message: captionProblems[0], problems: captionProblems });
       if (body.data.parentId && edits.getVersion(body.data.parentId)?.projectId !== project.id) return reply.code(400).send({ code: 'INVALID_PARENT' });
       creative.touchProject(project.id);
       return reply.code(201).send(edits.createVersion(project.id, body.data));
@@ -49,11 +68,10 @@ export function registerEditRoutes(app: FastifyInstance, ctx: AppContext, creati
    app.get('/api/projects/:id/renders', async (req, reply) => {
       const project = projectOf(req.params);
       if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
-      const jobs = queue
-         .list(200)
-         .filter((j) => j.type === 'edit.render' && (j.input as Partial<RenderInput> | null)?.projectId === project.id)
-         .slice(0, 20);
-      return { renders: edits.listRenders(project.id), jobs };
+      const mine = queue.list(200).filter((j) => (j.input as Partial<RenderInput> | null)?.projectId === project.id);
+      const jobs = mine.filter((j) => j.type === 'edit.render').slice(0, 20);
+      const transcriptions = mine.filter((j) => j.type === 'edit.transcribe').slice(0, 5);
+      return { renders: edits.listRenders(project.id), jobs, transcriptions };
    });
 
    app.post('/api/projects/:id/renders', async (req, reply) => {
@@ -63,8 +81,28 @@ export function registerEditRoutes(app: FastifyInstance, ctx: AppContext, creati
       if (!body.success) return reply.code(400).send({ code: 'INVALID', message: '렌더 설정이 올바르지 않습니다' });
       const version = edits.getVersion(body.data.editVersionId);
       if (!version || version.projectId !== project.id) return reply.code(404).send({ code: 'NOT_FOUND', message: '편집 버전을 찾을 수 없습니다' });
+      if (body.data.burnCaptions && version.captions.length === 0) return reply.code(400).send({ code: 'NO_CAPTIONS', message: '이 편집 버전에는 자막이 없습니다' });
       const input: RenderInput = { projectId: project.id, ...body.data };
       return reply.code(201).send({ jobId: queue.enqueue('edit.render', input).id });
+   });
+
+   /** Local speech recognition status. The app never downloads a model by itself. */
+   app.get('/api/asr', async () => {
+      const model = whisperModel();
+      return { available: !!model, model: model ? path.basename(model) : null, folder: ctx.layout.models };
+   });
+
+   /** Transcribe a saved edit version into a caption proposal (job output). Nothing is saved until the owner applies it. */
+   app.post('/api/projects/:id/transcribe', async (req, reply) => {
+      const project = projectOf(req.params);
+      if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
+      const body = TranscribeBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ code: 'INVALID' });
+      const version = edits.getVersion(body.data.editVersionId);
+      if (!version || version.projectId !== project.id) return reply.code(404).send({ code: 'NOT_FOUND', message: '편집 버전을 찾을 수 없습니다' });
+      if (!whisperModel()) return reply.code(409).send({ code: 'NO_MODEL', message: '음성 인식 모델이 없습니다' });
+      const input: TranscribeInput = { projectId: project.id, ...body.data };
+      return reply.code(201).send({ jobId: queue.enqueue('edit.transcribe', input).id });
    });
 
    /** Rendered MP4 with HTTP Range. Path comes from the DB (basename only) inside workspace/renders. */

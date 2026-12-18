@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db';
 import type { Clip, Fit, PresetId } from './edl';
+import type { Caption } from './captions';
 
 type EditVersionRow = { id: string; project_id: string; parent_id: string | null; number: number; edl: string; note: string; created_at: string };
 type RenderRow = {
@@ -18,6 +19,8 @@ type RenderRow = {
    created_at: string;
    approved_at: string | null;
    approval: string | null;
+   captions_burned: number;
+   loudness: 'off' | 'platform';
 };
 export type { RenderRow };
 
@@ -31,6 +34,7 @@ const versionDto = (r: EditVersionRow) => ({
    number: r.number,
    label: `v${r.number}`,
    clips: (JSON.parse(r.edl) as { clips: Clip[] }).clips,
+   captions: (JSON.parse(r.edl) as { captions?: Caption[] }).captions ?? [],
    note: r.note,
    createdAt: r.created_at,
 });
@@ -51,6 +55,8 @@ const renderDto = (r: RenderRow, versionNumber: number | null, latestNumber: num
    durationSec: r.duration_sec,
    sizeBytes: r.size_bytes,
    createdAt: r.created_at,
+   captionsBurned: !!r.captions_burned,
+   loudness: r.loudness,
    approvedAt: r.approved_at,
    approval: r.approval ? (JSON.parse(r.approval) as Approval) : null,
    /** Approved, but a newer edit version exists: the approval does not cover the current edit. */
@@ -71,7 +77,7 @@ export function createEditRepo(db: Db) {
          return r && versionDto(r);
       },
       /** Versions are append-only snapshots: saving never rewrites an earlier version (renders keep pointing at what they used). */
-      createVersion(projectId: string, input: { clips: Clip[]; note?: string; parentId?: string | null }) {
+      createVersion(projectId: string, input: { clips: Clip[]; captions?: Caption[]; note?: string; parentId?: string | null }) {
          const id = randomUUID();
          const next = ((db.prepare('select max(number) n from edit_versions where project_id = ?').get(projectId) as { n: number | null }).n ?? 0) + 1;
          db.prepare('insert into edit_versions(id, project_id, parent_id, number, edl, note, created_at) values (?, ?, ?, ?, ?, ?, ?)').run(
@@ -79,7 +85,7 @@ export function createEditRepo(db: Db) {
             projectId,
             input.parentId ?? null,
             next,
-            JSON.stringify({ format: 'else.edl/v1', clips: input.clips }),
+            JSON.stringify({ format: 'else.edl/v1', clips: input.clips, captions: input.captions ?? [] }),
             input.note ?? '',
             new Date().toISOString()
          );
@@ -87,8 +93,8 @@ export function createEditRepo(db: Db) {
       },
       insertRender(r: Omit<RenderRow, 'created_at' | 'approved_at' | 'approval'>) {
          db.prepare(
-            'insert into renders(id, project_id, edit_version_id, job_id, preset, fit, file, width, height, duration_sec, size_bytes, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-         ).run(r.id, r.project_id, r.edit_version_id, r.job_id, r.preset, r.fit, r.file, r.width, r.height, r.duration_sec, r.size_bytes, new Date().toISOString());
+            'insert into renders(id, project_id, edit_version_id, job_id, preset, fit, file, width, height, duration_sec, size_bytes, captions_burned, loudness, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         ).run(r.id, r.project_id, r.edit_version_id, r.job_id, r.preset, r.fit, r.file, r.width, r.height, r.duration_sec, r.size_bytes, r.captions_burned, r.loudness, new Date().toISOString());
       },
       getRender(id: string) {
          return db.prepare('select * from renders where id = ?').get(id) as RenderRow | undefined;

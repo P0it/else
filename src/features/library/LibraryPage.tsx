@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AudioLines, Copy as CopyIcon, Film, Image as ImageIcon, Images, LayoutGrid, List, Loader2, SearchX, Upload } from 'lucide-react';
@@ -47,6 +47,13 @@ export function LibraryPage() {
    });
    const activeImport = jobs.data?.jobs.find((j) => j.type === 'assets.import' && ACTIVE_JOB.includes(j.status));
    const assets = useQuery({ queryKey: ['assets'], queryFn: api.assets, refetchInterval: activeImport ? 1500 : false });
+   // Polling stops as soon as the import is no longer active, so the last batch could be missed: refetch once when
+   // an import finished after the asset list was last loaded (fast imports can finish between two polls).
+   const lastImportDone = Math.max(0, ...(jobs.data?.jobs ?? []).filter((j) => j.type === 'assets.import' && j.finishedAt).map((j) => Date.parse(j.finishedAt!)));
+   const { dataUpdatedAt, refetch: refetchAssets, isFetching: fetchingAssets } = assets;
+   useEffect(() => {
+      if (lastImportDone > dataUpdatedAt && !fetchingAssets) void refetchAssets();
+   }, [lastImportDone, dataUpdatedAt, fetchingAssets, refetchAssets]);
 
    const list = useMemo(() => assets.data?.assets ?? [], [assets.data]);
    const visible = useMemo(() => {

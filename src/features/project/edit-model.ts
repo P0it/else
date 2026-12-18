@@ -1,4 +1,4 @@
-import type { Asset, EditClip, Shot } from '@/lib/api';
+import type { Asset, Caption, EditClip, Shot } from '@/lib/api';
 
 /** Mirrors server/edit/edl.ts limits so problems show before saving (the server validates again). */
 export const MIN_CLIP_SEC = 0.1;
@@ -64,4 +64,45 @@ export function move<T>(list: T[], from: number, to: number) {
    const [item] = next.splice(from, 1);
    next.splice(to, 0, item);
    return next;
+}
+
+export const MIN_CAPTION_SEC = 0.2;
+
+export function captionProblem(c: Caption, total: number): string | undefined {
+   if (!c.text.trim()) return '자막 내용을 입력하세요';
+   if (!Number.isFinite(c.startSec) || !Number.isFinite(c.endSec)) return '시작·끝을 숫자로 입력하세요';
+   if (c.startSec < 0) return '시작은 0 이상이어야 합니다';
+   if (c.endSec - c.startSec < MIN_CAPTION_SEC - 1e-9) return `끝은 시작보다 ${MIN_CAPTION_SEC}초 이상 뒤여야 합니다`;
+   if (c.endSec > total + 0.05) return `편집 길이(${total.toFixed(2)}초)를 넘습니다`;
+   return undefined;
+}
+
+/** A new caption right after the last one (2 s, clipped to the edit length). */
+export function nextCaption(list: Caption[], total: number): Caption {
+   const start = round2(Math.min(Math.max(0, ...list.map((c) => c.endSec)), Math.max(0, total - MIN_CAPTION_SEC)));
+   return { id: newClipId(), startSec: start, endSec: round2(Math.min(total, start + 2)), text: '' };
+}
+
+export function sameCaptions(a: Caption[], b: Caption[]) {
+   return a.length === b.length && a.every((c, i) => c.startSec === b[i].startSec && c.endSec === b[i].endSec && c.text === b[i].text);
+}
+
+/** Reads an SRT file's cues (same rules as the server's parser: CRLF/BOM tolerant, empty cues dropped). */
+export function captionsFromSrt(srt: string, total: number): Caption[] {
+   const t = (s: string) => {
+      const m = /(\d+):(\d+):(\d+)[,.](\d+)/.exec(s);
+      return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4].padEnd(3, '0').slice(0, 3)) / 1000 : NaN;
+   };
+   const out: Caption[] = [];
+   for (const block of srt.replace(/^\uFEFF/, '').split(/\r?\n\s*\r?\n/)) {
+      const lines = block.split(/\r?\n/).filter((l) => l.trim() !== '');
+      const i = lines.findIndex((l) => l.includes('-->'));
+      if (i < 0) continue;
+      const [a, b] = lines[i].split('-->');
+      const text = lines.slice(i + 1).join('\n').trim();
+      const startSec = round2(t(a));
+      const endSec = round2(Math.min(t(b), total));
+      if (text && Number.isFinite(startSec) && Number.isFinite(endSec) && endSec - startSec >= MIN_CAPTION_SEC - 1e-9) out.push({ id: newClipId(), startSec, endSec, text });
+   }
+   return out;
 }

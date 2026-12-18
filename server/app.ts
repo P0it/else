@@ -1,4 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { registerSecurity } from './security';
 import { ensureWorkspace } from './workspace';
 import { migrate, openDb } from './db';
@@ -19,6 +22,7 @@ import { registerEditRoutes } from './routes/edit';
 import { createEditRepo } from './edit/repo';
 import { renderEditHandler } from './jobs/handlers/render-edit';
 import { exportRenderHandler } from './jobs/handlers/export-render';
+import { transcribeEditHandler } from './jobs/handlers/transcribe-edit';
 import { createReviewRepo } from './review/repo';
 import { registerReviewRoutes } from './routes/review';
 
@@ -29,9 +33,14 @@ export type AppOptions = {
    approvedRoots: string[];
    logger?: boolean;
    toolsEnv?: NodeJS.ProcessEnv;
+   /** Fonts for burned-in captions (default: the bundled Pretendard OTFs). */
+   fontsDir?: string;
 };
 
-export const VERSION = '0.7.0-m3b';
+const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
+export const WHISPER_MODEL_FILE = 'ggml-small.bin';
+
+export const VERSION = '0.8.0-m3c';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -50,6 +59,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    };
 
    const env = opts.toolsEnv ?? process.env;
+   /** Local whisper.cpp model: ELSE_WHISPER_MODEL, else workspace/models/ggml-small.bin. Never downloaded by the app. */
+   const whisperModel = () => {
+      const p = env.ELSE_WHISPER_MODEL || path.join(layout.models, WHISPER_MODEL_FILE);
+      return existsSync(p) ? p : undefined;
+   };
    const assets = createAssetRepo(db);
    const edits = createEditRepo(db);
    const review = createReviewRepo(db);
@@ -57,7 +71,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const queue = createJobQueue(db, {
       'tools.selftest': selftestHandler(env),
       'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
-      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, roots: () => ctx.settings.approvedRoots, env }),
+      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: () => ctx.settings.approvedRoots, env }),
+      'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: () => ctx.settings.approvedRoots, env }),
       'review.export': exportRenderHandler({
          edits,
          review,
@@ -88,7 +103,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerAssetRoutes(app, ctx, assets, queue);
    registerCreativeRoutes(app, creative, assets);
    registerExportBackupRoutes(app, ctx, creative, assets);
-   registerEditRoutes(app, ctx, creative, edits, assets, queue);
+   registerEditRoutes(app, ctx, creative, edits, assets, queue, whisperModel);
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
    return app;
 }

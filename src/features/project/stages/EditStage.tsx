@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Clapperboard, ListVideo, Play, Plus, RotateCcw, Save, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/ui/button';
+import { Checkbox } from '@/ui/checkbox';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Progress } from '@/ui/progress';
@@ -31,6 +32,7 @@ import {
    assetThumbUrl,
    renderMediaUrl,
    type Asset,
+   type Caption,
    type EditClip,
    type Job,
    type Project,
@@ -41,7 +43,8 @@ import {
 import { formatBytes, formatDuration } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { FIT_LABELS, PRESET_LABELS } from '@/features/labels';
-import { clipFor, clipLength, clipProblem, clipsFromShots, isUsableSource, move, round2, sameClips, totalLength } from '@/features/project/edit-model';
+import { captionProblem, clipFor, clipLength, clipProblem, clipsFromShots, isUsableSource, move, round2, sameCaptions, sameClips, totalLength } from '@/features/project/edit-model';
+import { CaptionsPanel } from '@/features/project/stages/CaptionsPanel';
 
 const sec = (n: number) => `${n.toFixed(2)}초`;
 
@@ -207,6 +210,9 @@ function RenderCard({ render }: { render: Render }) {
             <span className="text-meta text-text-muted">
                {render.width}×{render.height} · {sec(render.durationSec)} · {formatBytes(render.sizeBytes)} · {FIT_LABELS[render.fit]}
             </span>
+            {(render.captionsBurned || render.loudness === 'platform') && (
+               <span className="text-meta text-text-muted">{[render.captionsBurned && '자막 입힘', render.loudness === 'platform' && '음량 -14 LUFS'].filter(Boolean).join(' · ')}</span>
+            )}
             <span className="text-meta text-text-muted">{formatTime(render.createdAt)}</span>
          </div>
       </li>
@@ -225,7 +231,7 @@ export function EditStage({ project }: { project: Project }) {
    const rendersQ = useQuery({
       queryKey: ['renders', project.id],
       queryFn: () => api.renders(project.id),
-      refetchInterval: (q) => (q.state.data?.jobs.some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
+      refetchInterval: (q) => ([...(q.state.data?.jobs ?? []), ...(q.state.data?.transcriptions ?? [])].some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
    });
 
    const versions = useMemo(() => versionsQ.data?.versions ?? [], [versionsQ.data]);
@@ -234,6 +240,9 @@ export function EditStage({ project }: { project: Project }) {
 
    const [baseId, setBaseId] = useState<string | null>(null);
    const [clips, setClips] = useState<EditClip[]>([]);
+   const [captions, setCaptions] = useState<Caption[]>([]);
+   const [burnCaptions, setBurnCaptions] = useState(true);
+   const [loudness, setLoudness] = useState(true);
    const [selected, setSelected] = useState(0);
    const [adding, setAdding] = useState(false);
    const [confirm, setConfirm] = useState<{ title: string; description: string; run: () => void } | null>(null);
@@ -247,27 +256,30 @@ export function EditStage({ project }: { project: Project }) {
       if (baseId === null && versions.length) {
          setBaseId(versions[0].id);
          setClips(versions[0].clips);
+         setCaptions(versions[0].captions ?? []);
       }
    }, [versions, baseId]);
 
-   const dirty = !sameClips(clips, base?.clips ?? []);
+   const dirty = !sameClips(clips, base?.clips ?? []) || !sameCaptions(captions, base?.captions ?? []);
    const problems = clips.map((c) => clipProblem(c, assetsById.get(c.assetId)));
-   const hasProblems = problems.some(Boolean);
+   const total = totalLength(clips);
+   const hasProblems = problems.some(Boolean) || captions.some((c) => captionProblem(c, total));
    const current = clips[Math.min(selected, clips.length - 1)];
    const currentAsset = current && assetsById.get(current.assetId);
 
    const save = useMutation({
-      mutationFn: () => api.createEdit(project.id, { clips, parentId: base?.id ?? null }),
+      mutationFn: () => api.createEdit(project.id, { clips, captions, parentId: base?.id ?? null }),
       onSuccess: (v) => {
          qc.setQueryData(['edits', project.id], { versions: [v, ...versions] });
          setBaseId(v.id);
          setClips(v.clips);
+         setCaptions(v.captions);
       },
    });
    const render = useMutation({
       mutationFn: async () => {
          const version = dirty || !base ? await save.mutateAsync() : base;
-         return api.render(project.id, { editVersionId: version.id, preset, fit });
+         return api.render(project.id, { editVersionId: version.id, preset, fit, burnCaptions: burnCaptions && captions.length > 0, loudness: loudness ? 'platform' : 'off' });
       },
       onSuccess: () => qc.invalidateQueries({ queryKey: ['renders', project.id] }),
    });
@@ -278,7 +290,7 @@ export function EditStage({ project }: { project: Project }) {
 
    const guard = (title: string, run: () => void) => {
       if (!dirty) return run();
-      setConfirm({ title, description: '저장하지 않은 클립 변경이 사라집니다. 저장된 버전은 그대로 남습니다.', run });
+      setConfirm({ title, description: '저장하지 않은 클립·자막 변경이 사라집니다. 저장된 버전은 그대로 남습니다.', run });
    };
    const update = (i: number, c: EditClip) => setClips((list) => list.map((x, j) => (j === i ? c : x)));
    const fillFromShots = () => {
@@ -310,6 +322,7 @@ export function EditStage({ project }: { project: Project }) {
                         if (!v) return;
                         setBaseId(v.id);
                         setClips(v.clips);
+                        setCaptions(v.captions ?? []);
                         setSelected(0);
                      })
                   }
@@ -321,7 +334,7 @@ export function EditStage({ project }: { project: Project }) {
                   <SelectContent>
                      {versions.map((v) => (
                         <SelectItem key={v.id} value={v.id}>
-                           {v.label} · 클립 {v.clips.length}개 · {formatTime(v.createdAt)}
+                           {v.label} · 클립 {v.clips.length}개{v.captions?.length ? ` · 자막 ${v.captions.length}개` : ''} · {formatTime(v.createdAt)}
                         </SelectItem>
                      ))}
                   </SelectContent>
@@ -372,7 +385,7 @@ export function EditStage({ project }: { project: Project }) {
                   {current && currentAsset && <ClipPreview clip={current} asset={currentAsset} onChange={(c) => update(Math.min(selected, clips.length - 1), c)} />}
                   <div className="flex items-baseline justify-between">
                      <h2 className="text-section">클립 {clips.length}개</h2>
-                     <span className="text-mono text-text-secondary">총 {sec(totalLength(clips))}</span>
+                     <span className="text-mono text-text-secondary">총 {sec(total)}</span>
                   </div>
                   <ol aria-label="클립 순서" className="flex flex-col gap-2">
                      {clips.map((c, i) => {
@@ -430,6 +443,15 @@ export function EditStage({ project }: { project: Project }) {
                         );
                      })}
                   </ol>
+                  <CaptionsPanel
+                     projectId={project.id}
+                     captions={captions}
+                     onChange={setCaptions}
+                     total={total}
+                     base={base}
+                     dirty={dirty}
+                     transcriptions={rendersQ.data?.transcriptions ?? []}
+                  />
                </>
             )}
          </section>
@@ -467,10 +489,22 @@ export function EditStage({ project }: { project: Project }) {
                      </SelectContent>
                   </Select>
                </div>
+               <div className="flex items-center gap-2">
+                  <Checkbox id="render-captions" checked={burnCaptions && captions.length > 0} disabled={captions.length === 0} onCheckedChange={(v) => setBurnCaptions(v === true)} />
+                  <Label htmlFor="render-captions" className="text-body">
+                     자막을 화면에 입히기{captions.length === 0 ? ' (자막 없음)' : ''}
+                  </Label>
+               </div>
+               <div className="flex items-center gap-2">
+                  <Checkbox id="render-loudness" checked={loudness} onCheckedChange={(v) => setLoudness(v === true)} />
+                  <Label htmlFor="render-loudness" className="text-body">
+                     음량 맞추기 (-14 LUFS)
+                  </Label>
+               </div>
                <Button size="sm" disabled={clips.length === 0 || hasProblems || render.isPending || save.isPending} onClick={() => render.mutate()}>
                   {dirty || !base ? '저장하고 렌더' : `${base.label} 렌더`}
                </Button>
-               <p className="text-meta text-text-muted">로컬 FFmpeg로 H.264/AAC MP4를 새 파일로 만듭니다. 이전 렌더는 덮어쓰지 않습니다.</p>
+               <p className="text-meta text-text-muted">로컬 FFmpeg로 H.264/AAC MP4를 새 파일로 만듭니다. 이전 렌더는 덮어쓰지 않습니다. 자막은 내보낼 때 SRT 파일로도 함께 저장됩니다.</p>
             </div>
 
             {openJobs.length > 0 && (

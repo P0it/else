@@ -13,6 +13,7 @@ import { resolveInsideRoots } from '../../paths';
 import { locateTool } from '../../tools';
 import { slug, stamp } from '../../names';
 import { PRESETS } from '../../edit/edl';
+import { toSrt } from '../../edit/captions';
 
 type Deps = {
    edits: EditRepo;
@@ -89,12 +90,25 @@ export function exportRenderHandler(deps: Deps): JobHandler {
          const totals: Record<string, number> = {};
          for (const c of allCandidates) if (c.cost) totals[c.cost.currency] = (totals[c.cost.currency] ?? 0) + c.cost.amount;
          const size = statSync(out).size;
+         // Sidecar captions (output timeline) for platforms that take a caption file.
+         const srtName = version.captions.length ? `${name}.srt` : null;
+         if (srtName) writeFileSync(path.join(folder, srtName), toSrt(version.captions), { encoding: 'utf8', flag: 'wx' });
          const manifest = {
             format: 'else.export/v1',
             exportedAt: new Date().toISOString(),
             project: { id: project.id, title: project.title, mode: project.mode, brief: project.brief },
             approval: { approvedAt: render.approved_at, ...renderDto.approval, coversLatestEdit: !renderDto.needsReapproval },
-            render: { id: render.id, preset: render.preset, fit: render.fit, width: render.width, height: render.height, durationSec: render.duration_sec, renderedAt: render.created_at },
+            render: {
+               id: render.id,
+               preset: render.preset,
+               fit: render.fit,
+               width: render.width,
+               height: render.height,
+               durationSec: render.duration_sec,
+               captionsBurned: !!render.captions_burned,
+               loudness: render.loudness === 'platform' ? 'EBU R128 -14 LUFS, -1.5 dBTP' : 'off',
+               renderedAt: render.created_at,
+            },
             editVersion: {
                id: version.id,
                label: version.label,
@@ -116,7 +130,10 @@ export function exportRenderHandler(deps: Deps): JobHandler {
                unrecordedCandidates: allCandidates.filter((c) => !c.cost).length,
             },
             tools: { ffmpeg: (await deps.ffmpegVersion()) ?? null },
-            files: [{ name: videoName, sizeBytes: size, sha256: outHash, width: info.width, height: info.height, durationSec: info.durationSec, audioCodec: info.audioCodec }],
+            files: [
+               { name: videoName, sizeBytes: size, sha256: outHash, width: info.width, height: info.height, durationSec: info.durationSec, audioCodec: info.audioCodec },
+               ...(srtName ? [{ name: srtName, captions: version.captions.length }] : []),
+            ],
          };
          writeFileSync(path.join(folder, 'manifest.json'), JSON.stringify(manifest, null, 2), { encoding: 'utf8', flag: 'wx' });
 
@@ -124,7 +141,7 @@ export function exportRenderHandler(deps: Deps): JobHandler {
          deps.review.insertExport({ id, project_id: projectId, render_id: render.id, edit_version_id: version.id, job_id: jobId, folder, file: videoName, sha256: outHash, size_bytes: size });
          progress(1);
          log('info', `검증 통과: 해시 일치, ${info.width}x${info.height}, ${info.durationSec?.toFixed(2)}초`);
-         return { exportId: id, folder, files: [videoName, 'manifest.json'] };
+         return { exportId: id, folder, files: [videoName, ...(srtName ? [srtName] : []), 'manifest.json'] };
       } catch (e) {
          // Only the folder this run created (new, timestamped) is removed; nothing else in the target is touched.
          rmSync(folder, { recursive: true, force: true });

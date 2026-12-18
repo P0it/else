@@ -169,7 +169,11 @@ export type Shot = {
 export type ShotPatch = Partial<Pick<Shot, 'title' | 'purpose' | 'durationSec' | 'framing' | 'motion' | 'lighting' | 'audio' | 'sourceType' | 'references' | 'prompt' | 'status'>>;
 
 export type EditClip = { id: string; assetId: string; inSec: number; outSec: number };
-export type EditVersion = { id: string; projectId: string; parentId: string | null; number: number; label: string; clips: EditClip[]; note: string; createdAt: string };
+export type Caption = { id: string; startSec: number; endSec: number; text: string };
+export type EditVersion = { id: string; projectId: string; parentId: string | null; number: number; label: string; clips: EditClip[]; captions: Caption[]; note: string; createdAt: string };
+export type RenderLoudness = 'off' | 'platform';
+export type AsrStatus = { available: boolean; model: string | null; folder: string };
+export type CaptionLanguage = 'ko' | 'en' | 'auto';
 export type RenderPresetId = '16:9-1080' | '16:9-720' | '9:16-1080' | '9:16-720';
 export type RenderFit = 'contain' | 'cover';
 export type Render = {
@@ -186,6 +190,8 @@ export type Render = {
    durationSec: number;
    sizeBytes: number;
    createdAt: string;
+   captionsBurned: boolean;
+   loudness: RenderLoudness;
    approvedAt: string | null;
    approval: { checklist: ApprovalChecklist; note: string } | null;
    needsReapproval: boolean;
@@ -243,9 +249,12 @@ export const api = {
    backups: () => request<{ backups: { name: string; sizeBytes: number; createdAt: string }[]; folder: string }>('GET', '/api/backups'),
 
    edits: (projectId: string) => request<{ versions: EditVersion[] }>('GET', `/api/projects/${projectId}/edits`),
-   createEdit: (projectId: string, input: { clips: EditClip[]; note?: string; parentId?: string | null }) => request<EditVersion>('POST', `/api/projects/${projectId}/edits`, input),
-   renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[] }>('GET', `/api/projects/${projectId}/renders`),
-   render: (projectId: string, input: { editVersionId: string; preset: RenderPresetId; fit: RenderFit }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/renders`, input),
+   createEdit: (projectId: string, input: { clips: EditClip[]; captions?: Caption[]; note?: string; parentId?: string | null }) => request<EditVersion>('POST', `/api/projects/${projectId}/edits`, input),
+   renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[]; transcriptions?: Job[] }>('GET', `/api/projects/${projectId}/renders`),
+   render: (projectId: string, input: { editVersionId: string; preset: RenderPresetId; fit: RenderFit; burnCaptions?: boolean; loudness?: RenderLoudness }) =>
+      request<{ jobId: string }>('POST', `/api/projects/${projectId}/renders`, input),
+   asr: () => request<AsrStatus>('GET', '/api/asr'),
+   transcribe: (projectId: string, input: { editVersionId: string; language: CaptionLanguage }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/transcribe`, input),
 
    notes: (renderId: string) => request<{ notes: ReviewNote[] }>('GET', `/api/renders/${renderId}/notes`),
    addNote: (renderId: string, input: { atSec: number; text: string }) => request<ReviewNote>('POST', `/api/renders/${renderId}/notes`, input),
