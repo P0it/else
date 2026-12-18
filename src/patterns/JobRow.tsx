@@ -16,6 +16,7 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
    'tools.selftest': 'FFmpeg 자가 진단',
    'assets.import': '에셋 가져오기',
    'assets.thumbnail': '썸네일 생성',
+   'edit.render': '편집 렌더',
 };
 
 export function jobStatusChip(status: JobStatus) {

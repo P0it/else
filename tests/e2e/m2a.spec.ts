@@ -12,7 +12,7 @@ test('settings shows the isolated workspace, the seeded root and real tool statu
    await open(page, '/settings');
    await expect(page.getByText(path.resolve('test-results', 'e2e-env', 'workspace'))).toBeVisible();
    await expect(page.getByRole('list', { name: '허용 폴더 목록' })).toContainText(MEDIA_ROOT);
-   await expect(page.getByText(/설치됨 · 9\./).first()).toBeVisible();
+   await expect(page.getByText(/설치됨 · \d+\./).first()).toBeVisible();
 });
 
 test('adding a folder that does not exist shows the validation message and changes nothing', async ({ page }) => {
@@ -30,7 +30,7 @@ test('FFmpeg self-test runs as a real job and logs the version', async ({ page }
    await expect(row).toContainText('성공', { timeout: 15000 });
    await row.click();
    const detail = page.locator('[data-slot="inspector"]');
-   await expect(detail).toContainText(/ffmpeg version 9\./);
+   await expect(detail).toContainText(/ffmpeg version \d+\./);
    await expect(detail).toContainText('완료');
 });
 

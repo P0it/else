@@ -7,6 +7,7 @@ export type WorkspaceLayout = {
    thumbs: string;
    proxies: string;
    exports: string;
+   renders: string;
    backups: string;
    logs: string;
 };
@@ -19,9 +20,10 @@ export function ensureWorkspace(root: string): WorkspaceLayout {
       thumbs: path.join(root, 'cache', 'thumbs'),
       proxies: path.join(root, 'cache', 'proxies'),
       exports: path.join(root, 'exports'),
+      renders: path.join(root, 'renders'),
       backups: path.join(root, 'backups'),
       logs: path.join(root, 'logs'),
    };
-   for (const dir of [layout.thumbs, layout.proxies, layout.exports, layout.backups, layout.logs]) mkdirSync(dir, { recursive: true });
+   for (const dir of [layout.thumbs, layout.proxies, layout.exports, layout.renders, layout.backups, layout.logs]) mkdirSync(dir, { recursive: true });
    return layout;
 }

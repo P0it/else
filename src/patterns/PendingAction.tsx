@@ -3,7 +3,7 @@ import { Button } from '@/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 import { cn } from '@/lib/cn';
 
-export type Milestone = 'M2' | 'M3' | 'P1';
+export type Milestone = 'M2' | 'M3' | 'M3b' | 'P1';
 
 /**
  * A control for a feature that is not wired yet. Never pretends to work.

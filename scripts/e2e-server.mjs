@@ -12,6 +12,10 @@ mkdirSync(path.join(media, 'trip'), { recursive: true });
 copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'clip-rain-city.mp4'));
 copyFileSync('public/demo-media/rain-city.jpg', path.join(media, 'trip', 'rain-city.jpg'));
 copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'clip-copy.mp4')); // byte-identical duplicate
+// M3a edit flow sources (different bytes from trip/, so they never dedupe against the import spec)
+mkdirSync(path.join(media, 'edit'), { recursive: true });
+copyFileSync('public/demo-media/clip-neon-alley.mp4', path.join(media, 'edit', 'neon-alley.mp4'));
+copyFileSync('public/demo-media/neon-alley.jpg', path.join(media, 'edit', 'neon-still.jpg'));
 
 const env = {
    ...process.env,

@@ -67,10 +67,19 @@ it('brief edits are saved through the API', async () => {
    await waitFor(() => expect(calls.find((c) => c.key === `PATCH /api/projects/${P.id}`)?.body).toMatchObject({ brief: { audience: '도시 산책 시청자', mood: '고요함' } }));
 });
 
-it('edit stage is honest about not being connected yet', async () => {
-   fakeApi(routes());
+it('edit stage without a saved version starts empty and cannot render or save', async () => {
+   fakeApi(routes({ [`GET /api/projects/${P.id}/edits`]: { versions: [] }, [`GET /api/projects/${P.id}/renders`]: { renders: [], jobs: [] } }));
    renderScreen(<ProjectWorkspace />, { path: PATH, at: `/projects/${P.id}/edit` });
-   expect(await screen.findByRole('heading', { name: '편집은 M3에서 연결됩니다' })).toBeInTheDocument();
+   expect(await screen.findByRole('heading', { name: '클립이 없습니다' })).toBeInTheDocument();
+   expect(screen.getByRole('button', { name: '버전 저장' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: '저장하고 렌더' })).toBeDisabled();
+   expect(screen.getByText('아직 렌더한 결과가 없습니다.')).toBeInTheDocument();
+});
+
+it('review stage is still honest about not being connected yet', async () => {
+   fakeApi(routes());
+   renderScreen(<ProjectWorkspace />, { path: PATH, at: `/projects/${P.id}/review` });
+   expect(await screen.findByRole('heading', { name: '리뷰는 M3b에서 연결됩니다' })).toBeInTheDocument();
 });
 
 it('unknown project shows a not-found state', async () => {

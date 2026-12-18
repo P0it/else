@@ -15,6 +15,9 @@ import { importAssetsHandler } from './jobs/handlers/import-assets';
 import { registerCreativeRoutes } from './routes/creative';
 import { createCreativeRepo } from './creative/repo';
 import { registerExportBackupRoutes } from './routes/export-backup';
+import { registerEditRoutes } from './routes/edit';
+import { createEditRepo } from './edit/repo';
+import { renderEditHandler } from './jobs/handlers/render-edit';
 
 export type AppOptions = {
    workspace: string;
@@ -25,7 +28,7 @@ export type AppOptions = {
    toolsEnv?: NodeJS.ProcessEnv;
 };
 
-export const VERSION = '0.5.0-m2d';
+export const VERSION = '0.6.0-m3a';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -45,9 +48,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
    const env = opts.toolsEnv ?? process.env;
    const assets = createAssetRepo(db);
+   const edits = createEditRepo(db);
    const queue = createJobQueue(db, {
       'tools.selftest': selftestHandler(env),
       'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
+      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, roots: () => ctx.settings.approvedRoots, env }),
    });
    const interrupted = queue.recoverInterrupted();
    if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
@@ -68,5 +73,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const creative = createCreativeRepo(db);
    registerCreativeRoutes(app, creative, assets);
    registerExportBackupRoutes(app, ctx, creative, assets);
+   registerEditRoutes(app, ctx, creative, edits, assets, queue);
    return app;
 }

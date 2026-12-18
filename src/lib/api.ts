@@ -168,6 +168,26 @@ export type Shot = {
 };
 export type ShotPatch = Partial<Pick<Shot, 'title' | 'purpose' | 'durationSec' | 'framing' | 'motion' | 'lighting' | 'audio' | 'sourceType' | 'references' | 'prompt' | 'status'>>;
 
+export type EditClip = { id: string; assetId: string; inSec: number; outSec: number };
+export type EditVersion = { id: string; projectId: string; parentId: string | null; number: number; label: string; clips: EditClip[]; note: string; createdAt: string };
+export type RenderPresetId = '16:9-1080' | '16:9-720' | '9:16-1080' | '9:16-720';
+export type RenderFit = 'contain' | 'cover';
+export type Render = {
+   id: string;
+   projectId: string;
+   editVersionId: string;
+   editVersionLabel: string | null;
+   jobId: string | null;
+   preset: RenderPresetId;
+   fit: RenderFit;
+   file: string;
+   width: number;
+   height: number;
+   durationSec: number;
+   sizeBytes: number;
+   createdAt: string;
+};
+
 export const api = {
    settings: () => request<Settings>('GET', '/api/settings'),
    addRoot: (path: string) => request<{ approvedRoots: string[] }>('POST', '/api/settings/roots', { path }),
@@ -214,8 +234,14 @@ export const api = {
    exportProject: (id: string) => request<{ folder: string; files: string[] }>('POST', `/api/projects/${id}/export`, {}),
    backup: () => request<{ file: string; sizeBytes: number }>('POST', '/api/backups', {}),
    backups: () => request<{ backups: { name: string; sizeBytes: number; createdAt: string }[]; folder: string }>('GET', '/api/backups'),
+
+   edits: (projectId: string) => request<{ versions: EditVersion[] }>('GET', `/api/projects/${projectId}/edits`),
+   createEdit: (projectId: string, input: { clips: EditClip[]; note?: string; parentId?: string | null }) => request<EditVersion>('POST', `/api/projects/${projectId}/edits`, input),
+   renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[] }>('GET', `/api/projects/${projectId}/renders`),
+   render: (projectId: string, input: { editVersionId: string; preset: RenderPresetId; fit: RenderFit }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/renders`, input),
 };
 
 export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];
 export const assetThumbUrl = (id: string) => `/api/assets/${id}/thumb`;
 export const assetMediaUrl = (id: string) => `/api/assets/${id}/media`;
+export const renderMediaUrl = (id: string) => `/api/renders/${id}/media`;

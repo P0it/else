@@ -20,6 +20,7 @@ export type Job = {
 export type JobWithEvents = Job & { events: JobEvent[] };
 
 export type JobContext = {
+   jobId: string;
    input: unknown;
    signal: AbortSignal;
    log: (level: JobEvent['level'], message: string) => void;
@@ -106,6 +107,7 @@ export function createJobQueue(db: Db, handlers: JobHandlers, opts: { concurrenc
       log(row.id, 'info', '시작');
       const handler = handlers[row.type];
       const ctx: JobContext = {
+         jobId: row.id,
          input: parse(row.input),
          signal: ctrl.signal,
          log: (level, message) => log(row.id, level, message),

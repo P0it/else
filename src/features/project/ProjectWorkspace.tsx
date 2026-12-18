@@ -15,6 +15,7 @@ import { ScriptStage } from '@/features/project/stages/ScriptStage';
 import { StoryboardStage } from '@/features/project/stages/StoryboardStage';
 import { ProductionStage } from '@/features/project/stages/ProductionStage';
 import { DeferredStage } from '@/features/project/stages/DeferredStage';
+import { EditStage } from '@/features/project/stages/EditStage';
 
 const STAGES = PROJECT_STAGE_TABS.map((t) => t.value) as ProjectStage[];
 
@@ -87,7 +88,7 @@ export function ProjectWorkspace() {
                         ))}
                      </SelectContent>
                   </Select>
-                  <PendingAction label="내보내기" milestone="M3" icon={FileOutput} />
+                  <PendingAction label="내보내기" milestone="M3b" icon={FileOutput} />
                </>
             }
             options={<WorkspaceTabList tabs={PROJECT_STAGE_TABS} label="작업 단계" />}
@@ -106,7 +107,7 @@ export function ProjectWorkspace() {
                <ProductionStage project={project} />
             </WorkspaceTabPanel>
             <WorkspaceTabPanel value="edit" className="h-full overflow-auto">
-               <DeferredStage stage="edit" />
+               <EditStage project={project} />
             </WorkspaceTabPanel>
             <WorkspaceTabPanel value="review" className="h-full overflow-auto">
                <DeferredStage stage="review" />
