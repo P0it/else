@@ -10,6 +10,7 @@ import { PendingAction } from '@/patterns/PendingAction';
 import { ServerError } from '@/patterns/ServerError';
 import { copyText } from '@/lib/clipboard';
 import { api, type Hook, type Project } from '@/lib/api';
+import { DirectorDraftButton, DirectorReview } from '@/features/project/DirectorDraft';
 
 const SLOTS: Hook['id'][] = ['A', 'B', 'C'];
 
@@ -123,8 +124,9 @@ export function ScriptStage({ project }: { project: Project }) {
                <Button size="sm" variant="secondary" disabled={!text.trim() || (!dirty && versions.length > 0) || saveNew.isPending} onClick={() => saveNew.mutate()}>
                   <Save aria-hidden />새 버전으로 저장
                </Button>
-               <PendingAction label="초안 요청" milestone="M2" icon={Sparkles} size="sm" />
+               <DirectorDraftButton projectId={project.id} />
             </div>
+            <DirectorReview projectId={project.id} />
          </section>
          <Hooks project={project} />
       </div>

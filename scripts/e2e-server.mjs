@@ -29,6 +29,8 @@ const env = {
    ELSE_ROOTS: media,
    // separate dep-optimizer cache so it can run next to the owner's pnpm dev
    ELSE_VITE_CACHE: 'node_modules/.vite-e2e',
+   // deterministic demo agent: e2e never calls the real model or spends subscription usage
+   ELSE_AGENT_FAKE: '1',
 };
 // pnpm is a .cmd shim on Windows, so it needs a shell; the command line is a constant.
 const child = spawn('pnpm dev:e2e', { env, stdio: 'inherit', shell: true });

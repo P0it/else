@@ -28,6 +28,11 @@ export type JobContext = {
    progress: (value: number | null) => void;
 };
 export type JobHandler = (ctx: JobContext) => Promise<unknown>;
+
+const WAIT_USER = Symbol('waitUser');
+/** Return this from a handler to stop in 'waiting_user' (with output) until `resolveWaiting` finishes the job. */
+export const waitForUser = (output: unknown) => ({ [WAIT_USER]: true as const, output });
+const isWaitForUser = (v: unknown): v is ReturnType<typeof waitForUser> => typeof v === 'object' && v !== null && WAIT_USER in v;
 export type JobHandlers = Record<string, JobHandler>;
 
 type Row = {
@@ -65,7 +70,7 @@ const toJob = (r: Row): Job => ({
 const RETRYABLE: JobStatus[] = ['failed', 'canceled', 'interrupted'];
 
 /** Persistent job queue. Heavy work runs with bounded concurrency (default 1). */
-export function createJobQueue(db: Db, handlers: JobHandlers, opts: { concurrency?: number } = {}) {
+export function createJobQueue(db: Db, handlers: JobHandlers, opts: { concurrency?: number; onCancelWaiting?: (jobId: string) => void } = {}) {
    const concurrency = opts.concurrency ?? 1;
    const running = new Map<string, AbortController>();
    let idleWaiters: (() => void)[] = [];
@@ -117,6 +122,11 @@ export function createJobQueue(db: Db, handlers: JobHandlers, opts: { concurrenc
          .then(() => handler(ctx))
          .then(
             (output) => {
+               if (isWaitForUser(output)) {
+                  db.prepare("update jobs set status = 'waiting_user', output = ? where id = ?").run(JSON.stringify(output.output ?? null), row.id);
+                  log(row.id, 'info', '검토 필요 — 사용자 결정을 기다립니다');
+                  return;
+               }
                db.prepare("update jobs set status = 'succeeded', output = ?, finished_at = ? where id = ?").run(JSON.stringify(output ?? null), now(), row.id);
                log(row.id, 'info', '완료');
             },
@@ -170,8 +180,20 @@ export function createJobQueue(db: Db, handlers: JobHandlers, opts: { concurrenc
             log(id, 'warn', '실행 전 취소됨');
          } else if (job.status === 'running') {
             running.get(id)?.abort();
+         } else if (job.status === 'waiting_user') {
+            db.prepare("update jobs set status = 'canceled', finished_at = ? where id = ?").run(now(), id);
+            log(id, 'warn', '검토 대기 중 취소됨');
+            opts.onCancelWaiting?.(id);
          }
          return get(id)!;
+      },
+      /** Finish a job that is waiting for the user. Returns false if it was not waiting (already decided or canceled). */
+      resolveWaiting(id: string, output: unknown, message = '사용자 결정 반영 — 완료') {
+         const changed = db
+            .prepare("update jobs set status = 'succeeded', output = ?, finished_at = ? where id = ? and status = 'waiting_user'")
+            .run(JSON.stringify(output ?? null), now(), id).changes;
+         if (changed) log(id, 'info', message);
+         return changed > 0;
       },
       /** Call once at boot before pumping: anything still 'running' belonged to a process that died. */
       recoverInterrupted() {

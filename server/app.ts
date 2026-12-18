@@ -27,6 +27,12 @@ import { voiceTtsHandler } from './jobs/handlers/voice-tts';
 import { listVoices, ttsEngine, type TtsEngine, type TtsVoice } from './voice/tts';
 import { createReviewRepo } from './review/repo';
 import { registerReviewRoutes } from './routes/review';
+import { agentDirectorHandler } from './jobs/handlers/agent-director';
+import { createAgentRepo } from './agent/repo';
+import { createSdkRunner } from './agent/runtime';
+import { fakeDirectorRunner } from './agent/fake-runner';
+import type { AgentRunner } from './agent/types';
+import { registerAgentRoutes } from './routes/agent';
 
 export type AppOptions = {
    workspace: string;
@@ -39,6 +45,8 @@ export type AppOptions = {
    fontsDir?: string;
    /** Local speech synthesis engine (default: by OS). null disables it (tests). */
    ttsEngine?: TtsEngine | null;
+   /** Agent loop runner. Default: Claude Agent SDK on the subscription; ELSE_AGENT_FAKE=1 selects the deterministic demo runner. */
+   agentRunner?: AgentRunner;
 };
 
 const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
@@ -84,24 +92,31 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const edits = createEditRepo(db);
    const review = createReviewRepo(db);
    const creative = createCreativeRepo(db);
-   const queue = createJobQueue(db, {
-      'tools.selftest': selftestHandler(env),
-      'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
-      'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
-      'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: ctx.mediaRoots, env }),
-      'voice.tts': voiceTtsHandler({ assets, creative, engine, voices, generatedDir: layout.generated, tempDir: layout.temp, thumbsDir: layout.thumbs, env }),
-      'review.export': exportRenderHandler({
-         edits,
-         review,
-         creative,
-         assets,
-         rendersDir: layout.renders,
-         exportsDir: layout.exports,
-         roots: () => ctx.settings.approvedRoots,
-         env,
-         ffmpegVersion: async () => (await ctx.tools()).ffmpeg.version,
-      }),
-   });
+   const agents = createAgentRepo(db);
+   const runner = opts.agentRunner ?? (env.ELSE_AGENT_FAKE === '1' ? fakeDirectorRunner : createSdkRunner(env));
+   const queue = createJobQueue(
+      db,
+      {
+         'tools.selftest': selftestHandler(env),
+         'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
+         'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
+         'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: ctx.mediaRoots, env }),
+         'voice.tts': voiceTtsHandler({ assets, creative, engine, voices, generatedDir: layout.generated, tempDir: layout.temp, thumbsDir: layout.thumbs, env }),
+         'review.export': exportRenderHandler({
+            edits,
+            review,
+            creative,
+            assets,
+            rendersDir: layout.renders,
+            exportsDir: layout.exports,
+            roots: () => ctx.settings.approvedRoots,
+            env,
+            ffmpegVersion: async () => (await ctx.tools()).ffmpeg.version,
+         }),
+         'agent.director': agentDirectorHandler({ creative, agents, runner }),
+      },
+      { onCancelWaiting: (jobId) => agents.rejectPendingForJob(jobId, 'owner') }
+   );
    const interrupted = queue.recoverInterrupted();
    if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
    queue.start();
@@ -122,5 +137,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerExportBackupRoutes(app, ctx, creative, assets);
    registerEditRoutes(app, ctx, creative, edits, assets, queue, whisperModel, { engine, voices });
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
+   registerAgentRoutes(app, { db, creative, agents, queue });
    return app;
 }

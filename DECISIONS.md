@@ -611,3 +611,45 @@ M1b e2e: 화면 7종 스크린샷(다크, 오늘·스토리보드·라이브러�
 - 가져온 것: FFmpeg 설치 안내를 OS별로(`FFMPEG_INSTALL_HINT`, 모든 작업 핸들러), macOS Playwright는 전체 Chromium 채널(headless-shell GPU 도우미가 죽음), 테스트 임시 폴더 realpath(`/var` → `/private/var`), `mise.toml`(Node 24), `engines`, pnpm 빌드 스크립트 허용 목록, darwin 스크린샷 세트, 루트 `CLAUDE.md`.
 - Library 가져오기 새로고침 경합은 `main`에 이미 같은 수정이 있어 `main` 쪽을 유지했다.
 - macOS 자막 입히기는 homebrew-ffmpeg 탭 빌드가 필요하다(기본 `ffmpeg`에 libass 없음). 앱 코드는 바꾸지 않는다.
+
+---
+
+## M4a — 에이전트 기반 디렉터 초안 (2026-12-18)
+설계: `docs/superpowers/specs/2026-12-18-m4a-agent-director-design.md`. 브랜치 `m4a-agent`(기준 M3a `cbebca3`, M3b와 병행). 2026-12-19에 M3d + Mac 수정(`mac-port`) 위로 rebase했다. 마이그레이션은 `006_captions`와 번호가 겹쳐 `007_agent.sql`로 바꾸고, 이전 이름으로 이미 적용된 DB에서도 깨지지 않게 `if not exists`를 붙였다.
+
+### 동작
+- 스크립트 단계의 "AI 초안 요청"으로 잡 `agent.director`를 시작한다. 에이전트는 브리프·대본·샷을 읽고 대본 초안과 샷 제안을 **제안으로만** 기록한다. 잡은 `waiting_user`("대기 중")로 멈춘다.
+- 검토 패널에서 대본과 샷을 골라 반영하거나 반려한다. 반영은 새 대본 버전 추가(승인 유지)와 샷리스트 끝에 추가만 한다. 기존 대본·샷은 바꾸지 않는다. 결정하면 잡이 성공으로 끝난다.
+- 제안은 `payload_hash`로 결정과 묶인다. 해시가 다르거나 이미 결정된 제안이면 409를 돌려준다. 같은 프로젝트에 진행 중인 초안이 있으면 새 요청을 거부한다. 검토 대기 중에 잡을 취소하면 제안도 반려된다. 재시작해도 검토 대기는 유지된다.
+
+### 구조와 확장 지점
+- 런타임: Claude Agent SDK `@anthropic-ai/claude-agent-sdk` 0.3.352(번들 Claude Code, Windows `claude.exe` 포함). 라이선스는 Anthropic 상용 약관(README 참조), 로컬 1인 사용.
+- 내장 도구 전부 제거(`tools: []`), 사용자·프로젝트 설정 미적용(`settingSources: []`), else. in-process MCP 서버만 사용(`strictMcpConfig: true`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`).
+- 정책(`server/agent/policy.ts`): 도구마다 위험 등급(read/propose/write/paid/external)을 선언한다. `PreToolUse` 훅이 read·propose만 허용하고, 권한 콜백에 도달한 호출은 모두 거부한다.
+- 과금 차단: 하위 프로세스 env에서 `ANTHROPIC_*`, `CLAUDE*`(설정 폴더·OAuth 토큰 2개 제외), `OPENAI_*`를 제거한다. SDK init의 `apiKeySource`가 `none`(구독)이 아니면 즉시 중단한다.
+- 모든 실행에 `actor`(지금은 `owner`)를 기록한다(`agent_runs`). 다중 사용자 전환 시 세션에서 가져오도록 바꿀 자리다.
+- 자격증명 저장소는 만들지 않았다. 저장할 외부 토큰이 아직 없다.
+- 테스트·e2e는 결정적 데모 러너를 쓴다(`AppOptions.agentRunner`, e2e 서버는 `ELSE_AGENT_FAKE=1`). 실제 모델을 호출하거나 구독 사용량을 쓰지 않는다.
+
+### 실측 (Windows 11, 2026-12-18, Max 구독, 모델 claude-opus-5-5)
+- 구독 인증으로 실행됨: `apiKeySource: 'none'`. 내장 도구 없이 MCP 도구만 노출된 것도 확인했다.
+- **이 PC의 기본 로그인(`~/.claude`)은 만료 상태다.** SDK가 "this login reached its time limit… Run `claude auth login`" 예외를 던진다. 앱을 일반 터미널에서 쓰기 전에 `claude auth login`이 필요하다. 실측은 현재 로그인된 프로필(`CLAUDE_CONFIG_DIR`)로 했다.
+- MCP 격리 전: 디렉터 1회 5턴, 입력 약 120만 토큰(턴마다 약 40만), 환산 $3.51. 원인은 실행 중 연결되는 claude.ai 커넥터의 도구 스키마로 보인다. init 시점 도구 목록에는 보이지 않았고, 같은 설정의 핑 테스트도 $3.24와 $0.016으로 들쭉날쭉했다.
+- 격리 후: 같은 브리프로 5턴, 입력 20,759 토큰, 출력 6,067, 환산 $0.24, 61초. 대본 1개와 샷 14개를 제안했다. 브리프 경계("상인 얼굴 동의 없이 클로즈업 금지")를 샷에 반영했다. 두 설정을 함께 바꿨기 때문에 둘 중 어느 쪽이 결정적이었는지는 분리하지 않았다.
+- 환산 비용은 구독 한도 차감이지 청구가 아니다. 실행마다 잡 로그와 `agent_runs`에 남긴다.
+
+### 테스트 (2026-12-18)
+| 명령 | 결과 |
+|---|---|
+| 서버 `tests/server/agent.test.ts` | 7 passed: 정책(read/propose만, 미등록·Bash 거부), env(API 키·세션 변수 제거), 제안→대기→부분 반영(승인 대본 유지, 기존 샷 유지, 해시 불일치·빈 선택·없는 번호 거부, 이중 결정 409), 반려, 재시작 후 대기 유지·취소 시 반려, 제안 없음·러너 오류 시 실패, 잘못된 제안 입력 교정·두 번째 제안 거부 |
+| `tests/server/jobs.test.ts` | 기존 7개 통과(큐 변경 회귀 없음) |
+| 전체 단위 | 188 중 187 passed. 실패 1개(`storyboard` 순서 이동)는 따로 돌리면 7/7 통과. 병렬 부하로 인한 타이밍 실패로 보고, 변경과 무관한 화면이다. |
+| lint / typecheck | 0 / 0 |
+| e2e `m4a.spec` + `screens.spec` | 42 passed, 1 skipped. 버튼 → 검토 패널(확인 필요 사실 표시, 반영 전 샷 0개, axe 위반 없음) → 샷 1개만 해제 후 반영 → 대본·샷 반영 확인 |
+
+- 전체 e2e는 돌리지 않았다. M3b 세션과 e2e 포트(5183/5184)를 같이 쓰기 때문이다. 병합 전에 한 번 돌린다.
+
+### 다음
+- M3b 병합 후 충돌 정리. 공유 파일 변경은 `api.ts`(request export 한 줄), `JobRow.tsx`(라벨 한 줄), `ScriptStage.tsx`, `app.ts`, `queue.ts`, `e2e-server.mjs` 한 줄로 최소화했다.
+- 유료 생성처럼 실행 직전 확인이 필요한 도구가 생기면 `canUseTool` 대기형 승인을 추가한다.
+- 다음 전문 에이전트 후보: Radar(출처 조사, 웹 입력 격리 필요), Editor(M3c ASR 이후).
