@@ -6,7 +6,7 @@ import type { AssetRepo } from '../../assets/repo';
 import { hashFile, makeThumbnail, probeMedia } from '../../assets/media-info';
 import { mediaKindOf } from '../../media';
 import { resolveInsideRoots } from '../../paths';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 
 type Deps = { repo: AssetRepo; thumbsDir: string; roots: () => string[]; env: NodeJS.ProcessEnv };
 
@@ -20,7 +20,7 @@ export function importAssetsHandler(deps: Deps): JobHandler {
       if (!Array.isArray(paths) || paths.length === 0) throw new Error('가져올 파일이 없습니다');
       const ffprobe = locateTool('ffprobe', deps.env);
       const ffmpeg = locateTool('ffmpeg', deps.env);
-      if (!ffprobe || !ffmpeg) throw new Error('FFmpeg/ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+      if (!ffprobe || !ffmpeg) throw new Error(`FFmpeg/ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
       const summary = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
       for (const [i, raw] of paths.entries()) {
@@ -60,7 +60,7 @@ export type ImportResult = { status: 'imported' | 'duplicate'; assetId: string }
 export async function importFile(deps: ImportDeps, file: string, signal: AbortSignal, log: (level: 'info' | 'warn' | 'error', msg: string) => void): Promise<ImportResult> {
    const ffprobe = locateTool('ffprobe', deps.env);
    const ffmpeg = locateTool('ffmpeg', deps.env);
-   if (!ffprobe || !ffmpeg) throw new Error('FFmpeg/ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+   if (!ffprobe || !ffmpeg) throw new Error(`FFmpeg/ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
    const label = path.basename(file);
    const kind = mediaKindOf(file);
    if (!kind) {

@@ -4,7 +4,7 @@ import type { JobHandler } from '../queue';
 import type { AssetRepo } from '../../assets/repo';
 import type { CreativeRepo } from '../../creative/repo';
 import { probeMedia } from '../../assets/media-info';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 import { slug, stamp } from '../../names';
 import { synthesize, type TtsEngine, type TtsVoice } from '../../voice/tts';
 import { importFile } from './import-assets';
@@ -36,7 +36,7 @@ export function voiceTtsHandler(deps: Deps): JobHandler {
       if (!voice) throw new Error(`설치된 음성에 없습니다: ${voiceId}`);
       const ffmpeg = locateTool('ffmpeg', deps.env);
       const ffprobe = locateTool('ffprobe', deps.env);
-      if (!ffmpeg || !ffprobe) throw new Error('FFmpeg/ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+      if (!ffmpeg || !ffprobe) throw new Error(`FFmpeg/ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
       const dir = path.join(deps.generatedDir, 'voice');
       mkdirSync(dir, { recursive: true });

@@ -3,6 +3,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+export const FFMPEG_INSTALL_HINT = process.platform === 'win32' ? 'winget install Gyan.FFmpeg' : process.platform === 'darwin' ? 'brew install ffmpeg' : '패키지 관리자로 ffmpeg 설치';
+
 export type ToolStatus = { status: 'ok' | 'missing' | 'error'; path?: string; version?: string; hint?: string };
 export type ClaudeStatus = { status: 'logged_in' | 'logged_out' | 'missing' | 'error'; plan?: string; method?: string };
 export type Tools = { ffmpeg: ToolStatus; ffprobe: ToolStatus; claude: ClaudeStatus; checkedAt: string };
@@ -52,7 +54,7 @@ export function locateTool(name: 'ffmpeg' | 'ffprobe', env: NodeJS.ProcessEnv = 
 
 async function probeTool(name: 'ffmpeg' | 'ffprobe', env: NodeJS.ProcessEnv, wingetRoot?: string | null): Promise<ToolStatus> {
    const p = locateTool(name, env, wingetRoot);
-   if (!p) return { status: 'missing', hint: 'FFmpeg가 없습니다. 설치: winget install Gyan.FFmpeg' };
+   if (!p) return { status: 'missing', hint: `FFmpeg가 없습니다. 설치: ${FFMPEG_INSTALL_HINT}` };
    try {
       const out = await run(p, ['-hide_banner', '-version']);
       const version = out.split(/\r?\n/)[0].match(/version\s+(\S+)/)?.[1];

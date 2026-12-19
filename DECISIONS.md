@@ -602,3 +602,12 @@ M1b e2e: 화면 7종 스크린샷(다크, 오늘·스토리보드·라이브러�
 | e2e 전체 | 139 passed / 17 skipped |
 | lint / typecheck | 0 / 0 |
 - macOS `say` 경로는 Mac에서 아직 실행해 보지 않았다(음성 목록 파싱만 단위 테스트).
+
+---
+
+## Mac 작업 합치기 (2026-12-19)
+
+- Mac에서 11-29에 따로 만든 M3 브랜치(`m3-edit-export`, push되지 않음)는 Windows에서 12-18에 만든 M3a~M3d(`main`)와 같은 범위를 다르게 구현한 것이다. `main`을 기준으로 삼고 Mac 브랜치의 M3 구현·PRD v0.4·ESLint 10 업그레이드는 가져오지 않았다(필요하면 git 기록 `0f5a9d9`, `1fecbca`에 있다).
+- 가져온 것: FFmpeg 설치 안내를 OS별로(`FFMPEG_INSTALL_HINT`, 모든 작업 핸들러), macOS Playwright는 전체 Chromium 채널(headless-shell GPU 도우미가 죽음), 테스트 임시 폴더 realpath(`/var` → `/private/var`), `mise.toml`(Node 24), `engines`, pnpm 빌드 스크립트 허용 목록, darwin 스크린샷 세트, 루트 `CLAUDE.md`.
+- Library 가져오기 새로고침 경합은 `main`에 이미 같은 수정이 있어 `main` 쪽을 유지했다.
+- macOS 자막 입히기는 homebrew-ffmpeg 탭 빌드가 필요하다(기본 `ffmpeg`에 libass 없음). 앱 코드는 바꾸지 않는다.

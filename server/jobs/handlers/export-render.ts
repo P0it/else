@@ -10,7 +10,7 @@ import type { EditRepo } from '../../edit/repo';
 import type { ReviewRepo } from '../../review/repo';
 import { hashFile, probeMedia } from '../../assets/media-info';
 import { resolveInsideRoots } from '../../paths';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 import { slug, stamp } from '../../names';
 import { PRESETS } from '../../edit/edl';
 import { toSrt } from '../../edit/captions';
@@ -54,7 +54,7 @@ export function exportRenderHandler(deps: Deps): JobHandler {
       const source = path.join(deps.rendersDir, path.basename(render.file));
       if (!existsSync(source)) throw new Error('렌더 파일이 작업 폴더에 없습니다');
       const ffprobe = locateTool('ffprobe', deps.env);
-      if (!ffprobe) throw new Error('ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+      if (!ffprobe) throw new Error(`ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
       const base = await resolveExportBase(target, deps.exportsDir, deps.roots());
       const name = `${slug(project.title)}-${version.label ?? 'v'}-${render.preset.replace(':', 'x')}`;

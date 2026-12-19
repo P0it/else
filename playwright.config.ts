@@ -23,6 +23,10 @@ export default defineConfig({
       locale: 'ko-KR',
       timezoneId: 'Asia/Seoul',
       trace: 'retain-on-failure',
+      // macOS: chromium-headless-shell's GPU helper crashes ("icudtl.dat not found in bundle") when the
+      // runner starts from the pnpm/.bin shim on this machine. Full Chromium (new headless) is stable.
+      // Windows keeps headless-shell so its existing baselines stay valid.
+      ...(process.platform === 'darwin' ? { channel: 'chromium' } : {}),
    },
    projects: [
       { name: 'desktop-1440', use: { viewport: { width: 1440, height: 900 } } },

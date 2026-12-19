@@ -6,7 +6,7 @@ import { runProcess } from '../process';
 import type { AssetRepo } from '../../assets/repo';
 import type { EditRepo } from '../../edit/repo';
 import { resolveInsideRoots } from '../../paths';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 import { buildTranscribeArgs, edlDuration, progressSeconds, type RenderAudio, type RenderClip } from '../../edit/edl';
 import { parseSrt } from '../../edit/captions';
 
@@ -26,7 +26,7 @@ export function transcribeEditHandler(deps: Deps): JobHandler {
       const model = deps.model();
       if (!model) throw new Error('음성 인식 모델이 없습니다. 작업 폴더 models/ 에 ggml-small.bin 을 두거나 ELSE_WHISPER_MODEL 을 지정하세요');
       const ffmpeg = locateTool('ffmpeg', deps.env);
-      if (!ffmpeg) throw new Error('FFmpeg를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+      if (!ffmpeg) throw new Error(`FFmpeg를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
       const clips: RenderClip[] = [];
       for (const [i, c] of version.clips.entries()) {

@@ -24,6 +24,17 @@
   "author": "",
   "license": "ISC",
   "packageManager": "pnpm@10.17.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
+    "ignoredBuiltDependencies": [
+      "better-sqlite3"
+    ]
+  },
   "private": true,
   "type": "module",
   "dependencies": {

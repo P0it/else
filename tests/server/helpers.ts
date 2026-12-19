@@ -1,10 +1,14 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-/** Isolated temp workspace per test; never touches the owner's real workspace. */
+/**
+ * Isolated temp workspace per test; never touches the owner's real workspace.
+ * Realpath'd because macOS tmpdir (/var/folders) is a symlink to /private/var and the
+ * server stores resolved paths.
+ */
 export function tempWorkspace(prefix = 'else-test-') {
-   const dir = mkdtempSync(path.join(tmpdir(), prefix));
+   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
    return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 

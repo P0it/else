@@ -1,6 +1,6 @@
 import type { JobHandler } from '../queue';
 import { runProcess } from '../process';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 
 /** tools.selftest — real local check that FFmpeg/ffprobe execute. No network, no files written. */
 export function selftestHandler(env: NodeJS.ProcessEnv): JobHandler {
@@ -9,7 +9,7 @@ export function selftestHandler(env: NodeJS.ProcessEnv): JobHandler {
       const names = ['ffmpeg', 'ffprobe'] as const;
       for (const [i, name] of names.entries()) {
          const bin = locateTool(name, env);
-         if (!bin) throw new Error(`${name}를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg`);
+         if (!bin) throw new Error(`${name}를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
          log('info', `${name} 실행: ${bin}`);
          const r = await runProcess(bin, ['-hide_banner', '-version'], { signal, timeoutMs: 15000 });
          const first = r.stdout.split(/\r?\n/)[0];

@@ -40,11 +40,13 @@ pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 - 전체 e2e 139 passed / 17 skipped (M3d 기준).
 - Mac에서는 아직 한 번도 실행하지 않았다. 첫 실행에서 플랫폼 차이로 실패하는 테스트가 있으면 그것부터 확인한다.
 
+## Mac 확인 결과 (2026-12-19, `mac-port`, FFmpeg 9.1 homebrew-ffmpeg 탭)
+- 화면(unit) 140 passed, 서버 73 passed / 1 skipped, lint 0, typecheck 0, e2e 139 passed / 17 skipped. darwin 스크린샷 세트(29장 × 2 해상도)가 win32와 같은 이름으로 모두 통과.
+- Homebrew 기본 `ffmpeg`에는 libass가 없어 자막 입히기가 안 된다. `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg`를 쓴다. 이 빌드에는 `subtitles`·`loudnorm`·`sidechaincompress`가 있고 `whisper`는 없다(음성 인식만 안 됨).
+
 ## 다음 할 일 (우선순위 순)
-1. **Mac 첫 실행 점검**
-   - `pnpm test`, `pnpm test:e2e` → 플랫폼 차이로 실패하는 테스트 수정.
-   - darwin 스크린샷 세트: 화면을 눈으로 확인한 뒤 `pnpm test:e2e:update` → 커밋.
-   - Homebrew FFmpeg에 `whisper`, `subtitles`, `loudnorm`, `sidechaincompress` 필터가 있는지 `ffmpeg -filters`로 확인. `whisper`가 없으면 음성 인식만 안 되고 나머지는 동작한다(대안: whisper 포함 빌드 설치).
+1. **Mac 남은 점검**
+   - `whisper` 필터가 있는 FFmpeg 빌드를 쓸지 결정(음성 인식).
    - `say` 한국어 음성으로 "AI 음성 만들기"가 되는지(Windows에서만 검증됨).
 2. **M4 — 실제 영상 2편 만들기 (PRD 마일스톤)**: 소유자가 직접 앱으로 두 편을 만들며 품질·걸린 시간·비용을 기록하고, 불편한 점을 고친다. P1로 넘어가기 전 관문.
    - 실제 사람 목소리(한국어) 영상으로 자막 음성 인식 품질 확인. 지금까지는 합성 음성으로만 확인했다.

@@ -7,7 +7,7 @@ import type { AssetRepo } from '../../assets/repo';
 import type { EditRepo } from '../../edit/repo';
 import { probeMedia } from '../../assets/media-info';
 import { resolveInsideRoots } from '../../paths';
-import { locateTool } from '../../tools';
+import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
 import { toAss, validateCaptions } from '../../edit/captions';
 import { ROLE_LABELS, validateAudio, type RenderAudio } from '../../edit/edl';
 import { buildRenderArgs, edlDuration, PRESETS, progressSeconds, validateClips, type Fit, type PresetId, type RenderClip } from '../../edit/edl';
@@ -32,7 +32,7 @@ export function renderEditHandler(deps: Deps): JobHandler {
       if (!spec) throw new Error(`알 수 없는 프리셋: ${preset}`);
       const ffmpeg = locateTool('ffmpeg', deps.env);
       const ffprobe = locateTool('ffprobe', deps.env);
-      if (!ffmpeg || !ffprobe) throw new Error('FFmpeg/ffprobe를 찾을 수 없습니다. 설치: winget install Gyan.FFmpeg');
+      if (!ffmpeg || !ffprobe) throw new Error(`FFmpeg/ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
       const rows = new Map([...version.clips, ...version.audio].map((c) => [c.assetId, deps.assets.get(c.assetId)]));
       const problems = validateClips(version.clips, (id) => {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, type AppOptions } from '../../server/app';
 import { openDb } from '../../server/db';
-import { detectTools } from '../../server/tools';
+import { detectTools, FFMPEG_INSTALL_HINT } from '../../server/tools';
 import { HOST, ORIGIN, tempWorkspace } from './helpers';
 
 let ws: ReturnType<typeof tempWorkspace>;
@@ -96,7 +96,7 @@ describe('tool detection', () => {
    it('reports missing ffmpeg with an install hint and never crashes', async () => {
       const t = await detectTools({ env: { PATH: '' }, wingetRoot: path.join(ws.dir, 'none'), claudeCommand: null });
       expect(t.ffmpeg.status).toBe('missing');
-      expect(t.ffmpeg.hint).toMatch(/winget install Gyan\.FFmpeg/);
+      expect(t.ffmpeg.hint).toContain(FFMPEG_INSTALL_HINT);
       expect(t.claude.status).toBe('missing');
    });
 
