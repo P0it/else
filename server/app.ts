@@ -21,6 +21,7 @@ import { registerExportBackupRoutes } from './routes/export-backup';
 import { registerEditRoutes } from './routes/edit';
 import { createEditRepo } from './edit/repo';
 import { renderEditHandler } from './jobs/handlers/render-edit';
+import { previewEditHandler } from './jobs/handlers/preview-edit';
 import { exportRenderHandler } from './jobs/handlers/export-render';
 import { transcribeEditHandler } from './jobs/handlers/transcribe-edit';
 import { voiceTtsHandler } from './jobs/handlers/voice-tts';
@@ -100,6 +101,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
          'tools.selftest': selftestHandler(env),
          'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
          'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
+         'edit.preview': previewEditHandler({ assets, previewsDir: layout.previews, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
          'edit.transcribe': transcribeEditHandler({ edits, assets, tempDir: layout.temp, model: () => whisperModel(), roots: ctx.mediaRoots, env }),
          'voice.tts': voiceTtsHandler({ assets, creative, engine, voices, generatedDir: layout.generated, tempDir: layout.temp, thumbsDir: layout.thumbs, env }),
          'review.export': exportRenderHandler({

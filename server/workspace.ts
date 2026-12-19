@@ -12,6 +12,8 @@ export type WorkspaceLayout = {
    /** Files the app makes itself (synthesized narration). Readable like an approved folder; never the owner's folders. */
    generated: string;
    temp: string;
+   /** Low-resolution edit previews (disposable; the newest few per project are kept). */
+   previews: string;
    backups: string;
    logs: string;
 };
@@ -28,9 +30,10 @@ export function ensureWorkspace(root: string): WorkspaceLayout {
       models: path.join(root, 'models'),
       generated: path.join(root, 'generated'),
       temp: path.join(root, 'cache', 'tmp'),
+      previews: path.join(root, 'cache', 'previews'),
       backups: path.join(root, 'backups'),
       logs: path.join(root, 'logs'),
    };
-   for (const dir of [layout.thumbs, layout.proxies, layout.exports, layout.renders, layout.models, layout.generated, layout.temp, layout.backups, layout.logs]) mkdirSync(dir, { recursive: true });
+   for (const dir of [layout.thumbs, layout.proxies, layout.exports, layout.renders, layout.models, layout.generated, layout.temp, layout.previews, layout.backups, layout.logs]) mkdirSync(dir, { recursive: true });
    return layout;
 }

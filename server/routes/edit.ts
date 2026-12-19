@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -14,6 +15,7 @@ import type { TranscribeInput } from '../jobs/handlers/transcribe-edit';
 import type { VoiceInput } from '../jobs/handlers/voice-tts';
 import type { TtsEngine, TtsVoice } from '../voice/tts';
 import type { RenderInput } from '../jobs/handlers/render-edit';
+import { previewFile, type PreviewInput } from '../jobs/handlers/preview-edit';
 
 const Id = z.object({ id: z.string().uuid() });
 const VersionBody = EdlSchema.extend({ note: z.string().max(500).optional(), parentId: z.string().uuid().nullable().optional() });
@@ -24,6 +26,14 @@ const RenderBody = z.object({
    burnCaptions: z.boolean().default(false),
    loudness: z.enum(['off', 'platform']).default('off'),
 });
+const PreviewBody = EdlSchema.extend({
+   aspect: z.enum(['16:9', '9:16']),
+   fit: z.enum(['contain', 'cover']),
+   burnCaptions: z.boolean().default(false),
+   loudness: z.enum(['off', 'platform']).default('off'),
+});
+const PreviewKey = z.object({ id: z.string().uuid(), key: z.string().regex(/^[a-f0-9]{24}$/) });
+const ACTIVE = ['queued', 'running'];
 const VoiceBody = z.object({ text: z.string().trim().min(1).max(5000), voiceId: z.string().min(1).max(200), rate: z.number().int().min(-5).max(5).default(0) });
 const TranscribeBody = z.object({ editVersionId: z.string().uuid(), language: z.enum(['ko', 'en', 'auto']) });
 
@@ -41,6 +51,20 @@ export function registerEditRoutes(
       const p = Id.safeParse(params);
       return p.success ? creative.getProject(p.data.id) : undefined;
    };
+   const sourceOf = (id: string): SourceInfo | undefined => {
+      const a = assets.get(id);
+      return a && { kind: a.kind, durationSec: a.duration_sec, hasAudio: a.kind === 'audio' || !!a.audio_codec };
+   };
+   /** Same checks as saving a version; returns the first problem as an HTTP error body, or undefined. */
+   const edlProblem = (edl: z.infer<typeof EdlSchema>) => {
+      const problems = validateClips(edl.clips, sourceOf);
+      if (problems.length) return { code: 'INVALID_CLIPS', message: problems[0], problems };
+      const audioProblems = validateAudio(edl.audio, edlDuration(edl.clips), sourceOf);
+      if (audioProblems.length) return { code: 'INVALID_AUDIO', message: audioProblems[0], problems: audioProblems };
+      const captionProblems = validateCaptions(edl.captions, edlDuration(edl.clips));
+      if (captionProblems.length) return { code: 'INVALID_CAPTIONS', message: captionProblems[0], problems: captionProblems };
+      return undefined;
+   };
 
    app.get('/api/edit/presets', async () => ({ presets: PRESET_IDS.map((id) => ({ id, ...PRESETS[id] })) }));
 
@@ -56,16 +80,8 @@ export function registerEditRoutes(
       if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
       const body = VersionBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ code: 'INVALID', message: body.error.issues[0]?.message ?? '편집 내용이 올바르지 않습니다' });
-      const sourceOf = (id: string): SourceInfo | undefined => {
-         const a = assets.get(id);
-         return a && { kind: a.kind, durationSec: a.duration_sec, hasAudio: a.kind === 'audio' || !!a.audio_codec };
-      };
-      const problems = validateClips(body.data.clips, sourceOf);
-      if (problems.length) return reply.code(400).send({ code: 'INVALID_CLIPS', message: problems[0], problems });
-      const audioProblems = validateAudio(body.data.audio, edlDuration(body.data.clips), sourceOf);
-      if (audioProblems.length) return reply.code(400).send({ code: 'INVALID_AUDIO', message: audioProblems[0], problems: audioProblems });
-      const captionProblems = validateCaptions(body.data.captions, edlDuration(body.data.clips));
-      if (captionProblems.length) return reply.code(400).send({ code: 'INVALID_CAPTIONS', message: captionProblems[0], problems: captionProblems });
+      const problem = edlProblem(body.data);
+      if (problem) return reply.code(400).send(problem);
       if (body.data.parentId && edits.getVersion(body.data.parentId)?.projectId !== project.id) return reply.code(400).send({ code: 'INVALID_PARENT' });
       creative.touchProject(project.id);
       return reply.code(201).send(edits.createVersion(project.id, body.data));
@@ -92,6 +108,53 @@ export function registerEditRoutes(
       if (body.data.burnCaptions && version.captions.length === 0) return reply.code(400).send({ code: 'NO_CAPTIONS', message: '이 편집 버전에는 자막이 없습니다' });
       const input: RenderInput = { projectId: project.id, ...body.data };
       return reply.code(201).send({ jobId: queue.enqueue('edit.render', input).id });
+   });
+
+   /**
+    * Low-resolution preview of the current (possibly unsaved) edit through the same render graph. The key covers the
+    * edit, the options and the source file hashes, so an unchanged edit reuses the file and a changed source does not.
+    */
+   app.post('/api/projects/:id/preview', async (req, reply) => {
+      const project = projectOf(req.params);
+      if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
+      const body = PreviewBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ code: 'INVALID', message: body.error.issues[0]?.message ?? '미리보기 설정이 올바르지 않습니다' });
+      const problem = edlProblem(body.data);
+      if (problem) return reply.code(400).send(problem);
+      const { aspect, fit, burnCaptions, loudness, clips, captions, audio, mix } = body.data;
+      const burn = burnCaptions && captions.length > 0;
+      const strip = <T extends { id: string }>(list: T[]) => list.map(({ id: _id, ...rest }) => rest);
+      const key = createHash('sha256')
+         .update(
+            JSON.stringify({
+               v: 'preview/1',
+               aspect,
+               fit,
+               burn,
+               loudness,
+               mix,
+               clips: strip(clips),
+               captions: burn ? strip(captions) : [],
+               audio: strip(audio),
+               hashes: [...clips, ...audio].map((c) => assets.get(c.assetId)?.hash),
+            })
+         )
+         .digest('hex')
+         .slice(0, 24);
+      if (existsSync(previewFile(ctx.layout.previews, project.id, key))) return { key, ready: true };
+      const running = queue.list(200).find((j) => j.type === 'edit.preview' && ACTIVE.includes(j.status) && (j.input as PreviewInput | null)?.key === key);
+      if (running) return { key, ready: false, jobId: running.id };
+      const input: PreviewInput = { projectId: project.id, key, edl: { clips, captions, audio, mix }, aspect, fit, burnCaptions: burn, loudness };
+      return reply.code(201).send({ key, ready: false, jobId: queue.enqueue('edit.preview', input).id });
+   });
+
+   app.get('/api/projects/:id/preview/:key/media', async (req, reply) => {
+      const p = PreviewKey.safeParse(req.params);
+      if (!p.success || !creative.getProject(p.data.id)) return reply.code(404).send({ code: 'NOT_FOUND' });
+      const file = previewFile(ctx.layout.previews, p.data.id, p.data.key);
+      if (!existsSync(file)) return reply.code(404).send({ code: 'FILE_MISSING' });
+      const r = await send(req.raw, file, { maxAge: 0, dotfiles: 'deny', acceptRanges: true });
+      return reply.code(r.statusCode).headers(r.headers).send(r.stream);
    });
 
    /** Local speech synthesis: the OS voices (free, nothing leaves the machine). */

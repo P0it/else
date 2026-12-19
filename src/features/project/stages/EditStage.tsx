@@ -63,6 +63,7 @@ import {
 } from '@/features/project/edit-model';
 import { AudioPanel } from '@/features/project/stages/AudioPanel';
 import { CaptionsPanel } from '@/features/project/stages/CaptionsPanel';
+import { EditPreview } from '@/features/project/stages/EditPreview';
 
 const sec = (n: number) => `${n.toFixed(2)}초`;
 const DEFAULT_MIX: AudioMix = { originalGainDb: 0, ducking: true };
@@ -496,6 +497,13 @@ export function EditStage({ project }: { project: Project }) {
          </section>
 
          <aside aria-label="렌더" className="flex min-w-0 flex-col gap-4">
+            {clips.length > 0 && (
+               <EditPreview
+                  projectId={project.id}
+                  request={{ clips, captions, audio, mix, aspect: preset.startsWith('9:16') ? '9:16' : '16:9', fit, burnCaptions: burnCaptions && captions.length > 0, loudness: loudness ? 'platform' : 'off' }}
+                  blocked={hasProblems ? '빨간 표시가 있는 클립·자막·소리를 먼저 고치세요' : null}
+               />
+            )}
             <div className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface-raised p-4">
                <h2 className="text-section">렌더</h2>
                <div className="flex flex-col gap-1.5">

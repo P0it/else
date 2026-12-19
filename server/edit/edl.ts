@@ -176,7 +176,10 @@ export function buildRenderArgs(opts: {
    /** Narration and music tracks on the output timeline, mixed with the clips' sound. */
    audio?: RenderAudio[];
    mix?: Mix;
+   /** 'preview': same filter graph, faster and smaller encode (x264 ultrafast, CRF 30, AAC 128k). Default 'final'. */
+   quality?: 'final' | 'preview';
 }): string[] {
+   const preview = opts.quality === 'preview';
    const { clips, width: W, height: H, fit } = opts;
    const inputs: string[] = [];
    const filters: string[] = [];
@@ -212,9 +215,9 @@ export function buildRenderArgs(opts: {
       '-c:v',
       'libx264',
       '-preset',
-      'medium',
+      preview ? 'ultrafast' : 'medium',
       '-crf',
-      '20',
+      preview ? '30' : '20',
       '-pix_fmt',
       'yuv420p',
       '-r',
@@ -222,7 +225,7 @@ export function buildRenderArgs(opts: {
       '-c:a',
       'aac',
       '-b:a',
-      '192k',
+      preview ? '128k' : '192k',
       '-ar',
       '48000',
       '-movflags',

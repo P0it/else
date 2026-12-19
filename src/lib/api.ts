@@ -193,6 +193,10 @@ export type AsrStatus = { available: boolean; model: string | null; folder: stri
 export type CaptionLanguage = 'ko' | 'en' | 'auto';
 export type RenderPresetId = '16:9-1080' | '16:9-720' | '9:16-1080' | '9:16-720';
 export type RenderFit = 'contain' | 'cover';
+export type PreviewAspect = '16:9' | '9:16';
+/** The current (possibly unsaved) edit plus output options, as sent for a low-resolution preview. */
+export type PreviewRequest = { clips: EditClip[]; captions: Caption[]; audio: AudioTrack[]; mix: AudioMix; aspect: PreviewAspect; fit: RenderFit; burnCaptions: boolean; loudness: RenderLoudness };
+export type PreviewStart = { key: string; ready: boolean; jobId?: string };
 export type Render = {
    id: string;
    projectId: string;
@@ -273,6 +277,7 @@ export const api = {
    asr: () => request<AsrStatus>('GET', '/api/asr'),
    voices: () => request<VoiceStatus>('GET', '/api/voice'),
    makeVoice: (projectId: string, input: { text: string; voiceId: string; rate: number }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/voice`, input),
+   preview: (projectId: string, input: PreviewRequest) => request<PreviewStart>('POST', `/api/projects/${projectId}/preview`, input),
    transcribe: (projectId: string, input: { editVersionId: string; language: CaptionLanguage }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/transcribe`, input),
 
    notes: (renderId: string) => request<{ notes: ReviewNote[] }>('GET', `/api/renders/${renderId}/notes`),
@@ -288,3 +293,4 @@ export const ACTIVE_JOB: JobStatus[] = ['queued', 'running', 'waiting_user'];
 export const assetThumbUrl = (id: string) => `/api/assets/${id}/thumb`;
 export const assetMediaUrl = (id: string) => `/api/assets/${id}/media`;
 export const renderMediaUrl = (id: string) => `/api/renders/${id}/media`;
+export const previewMediaUrl = (projectId: string, key: string) => `/api/projects/${projectId}/preview/${key}/media`;
