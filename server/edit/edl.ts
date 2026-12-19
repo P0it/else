@@ -247,11 +247,10 @@ export function progressSeconds(line: string): number | undefined {
 }
 
 /**
- * FFmpeg arguments that mix the edit's audio (same trims and order as the render, silence where a clip has none,
- * plus narration tracks; music is left out) and run it through FFmpeg's whisper filter (whisper.cpp),
- * writing SRT on the output timeline.
+ * The edit's speech audio as [am]: clip sound in render order and trims (silence where a clip has none, at
+ * mix.originalGainDb) plus narration; music is left out. Shared by speech recognition and silence detection.
  */
-export function buildTranscribeArgs(opts: { clips: RenderClip[]; voice?: RenderAudio[]; mix?: Mix; model: string; language: string; srtOut: string }): string[] {
+function speechAudio(opts: { clips: RenderClip[]; voice?: RenderAudio[]; mix?: Mix }): { inputs: string[]; filters: string[] } {
    const inputs: string[] = [];
    const index: number[] = [];
    opts.clips.forEach((c) => {
@@ -265,8 +264,42 @@ export function buildTranscribeArgs(opts: { clips: RenderClip[]; voice?: RenderA
    const mixed = audioMix(voice, { ...(opts.mix ?? DEFAULT_MIX), ducking: false }, edlDuration(opts.clips), inputs.filter((a) => a === '-i').length);
    inputs.push(...mixed.inputs);
    filters.push(...mixed.filters);
+   return { inputs, filters };
+}
+
+/** FFmpeg arguments that run the edit's speech audio through FFmpeg's whisper filter (whisper.cpp), writing SRT on the output timeline. */
+export function buildTranscribeArgs(opts: { clips: RenderClip[]; voice?: RenderAudio[]; mix?: Mix; model: string; language: string; srtOut: string }): string[] {
+   const { inputs, filters } = speechAudio(opts);
    filters.push(
       `[am]aresample=16000,aformat=sample_fmts=s16:channel_layouts=mono,whisper=model=${ffFilterPath(opts.model)}:language=${opts.language}:queue=10:destination=${ffFilterPath(opts.srtOut)}:format=srt[out]`
    );
    return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-f', 'null', '-progress', 'pipe:1', '-nostats', '-'];
+}
+
+/**
+ * FFmpeg arguments that find quiet stretches of the edit's speech audio (silencedetect: below noiseDb for at least
+ * minSec) and write them as frame metadata to metaOut (parsed by parseSilences).
+ */
+export function buildSilenceArgs(opts: { clips: RenderClip[]; voice?: RenderAudio[]; mix?: Mix; noiseDb: number; minSec: number; metaOut: string }): string[] {
+   const { inputs, filters } = speechAudio(opts);
+   filters.push(`[am]silencedetect=n=${opts.noiseDb}dB:d=${sec(opts.minSec)},ametadata=mode=print:file=${ffFilterPath(opts.metaOut)}[out]`);
+   return ['-hide_banner', '-loglevel', 'error', '-nostdin', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-f', 'null', '-progress', 'pipe:1', '-nostats', '-'];
+}
+
+/** Reads silencedetect metadata (lavfi.silence_start / lavfi.silence_end lines). A silence still open at the end closes at totalSec. */
+export function parseSilences(meta: string, totalSec: number): { startSec: number; endSec: number }[] {
+   const out: { startSec: number; endSec: number }[] = [];
+   let open: number | null = null;
+   for (const line of meta.split(/\r?\n/)) {
+      const m = /^lavfi\.silence_(start|end)=(-?[\d.]+)/.exec(line.trim());
+      if (!m) continue;
+      const t = Math.min(Math.max(0, Number(m[2])), totalSec);
+      if (m[1] === 'start') open = t;
+      else if (open !== null) {
+         if (t > open) out.push({ startSec: open, endSec: t });
+         open = null;
+      }
+   }
+   if (open !== null && totalSec > open) out.push({ startSec: open, endSec: totalSec });
+   return out;
 }

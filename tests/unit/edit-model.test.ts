@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset, Shot } from '@/lib/api';
-import { audioProblem, captionProblem, captionsFromSrt, clipFor, clipProblem, clipsFromShots, isAudioSource, move, nextCaption, sameAudio, sameCaptions, sameClips, sameMix, totalLength, trackFor } from '@/features/project/edit-model';
+import { applyCuts, audioProblem, captionProblem, cutForSilence, mapTime, normalizeCuts, captionsFromSrt, clipFor, clipProblem, clipsFromShots, isAudioSource, move, nextCaption, sameAudio, sameCaptions, sameClips, sameMix, totalLength, trackFor } from '@/features/project/edit-model';
 
 const asset = (id: string, over: Partial<Asset> = {}): Asset => ({
    id,
@@ -125,5 +125,72 @@ describe('audio model', () => {
       expect(audioProblem({ ...t, startSec: 0 }, undefined, 8)).toMatch(/라이브러리/);
       expect(sameAudio([t], [{ ...t, id: 'other' }])).toBe(true);
       expect(sameMix({ originalGainDb: 0, ducking: true }, { originalGainDb: -60, ducking: true })).toBe(false);
+   });
+});
+
+describe('cuts', () => {
+   const kind = (id: string) => (id === 'img' ? ('image' as const) : ('video' as const));
+   const state = () => ({
+      clips: [
+         { id: 'a', assetId: 'v1', inSec: 10, outSec: 14 }, // 0–4
+         { id: 'b', assetId: 'img', inSec: 0, outSec: 2 }, // 4–6
+         { id: 'c', assetId: 'v2', inSec: 0, outSec: 4 }, // 6–10
+      ],
+      captions: [
+         { id: 's1', startSec: 0.5, endSec: 1.5, text: '앞' },
+         { id: 's2', startSec: 2.2, endSec: 2.8, text: '잘림' },
+         { id: 's3', startSec: 7, endSec: 8, text: '뒤' },
+      ],
+      audio: [
+         { id: 'v', assetId: 'n1', role: 'voice' as const, startSec: 1, inSec: 0, outSec: 3, gainDb: 0 },
+         { id: 'm', assetId: 'm1', role: 'music' as const, startSec: 0, inSec: 0, outSec: 10, gainDb: -6 },
+         { id: 'v2', assetId: 'n2', role: 'voice' as const, startSec: 8, inSec: 0, outSec: 1, gainDb: 0 },
+      ],
+   });
+
+   it('normalizes cuts: sorted, merged, clamped, empty dropped', () => {
+      expect(normalizeCuts([{ startSec: 5, endSec: 6 }, { startSec: -1, endSec: 1 }, { startSec: 0.5, endSec: 2 }, { startSec: 3, endSec: 3 }, { startSec: 9, endSec: 12 }], 10)).toEqual([
+         { startSec: 0, endSec: 2 },
+         { startSec: 5, endSec: 6 },
+         { startSec: 9, endSec: 10 },
+      ]);
+   });
+
+   it('keeps a little quiet around speech, but cuts all the way at the edges', () => {
+      expect(cutForSilence({ startSec: 2, endSec: 4 }, 0.15, 10)).toEqual({ startSec: 2.15, endSec: 3.85 });
+      expect(cutForSilence({ startSec: 0, endSec: 1 }, 0.15, 10)).toEqual({ startSec: 0, endSec: 0.85 });
+      expect(cutForSilence({ startSec: 9, endSec: 10 }, 0.15, 10)).toEqual({ startSec: 9.15, endSec: 10 });
+      expect(cutForSilence({ startSec: 2, endSec: 2.35 }, 0.15, 10)).toBeUndefined();
+   });
+
+   it('maps times past and inside cuts', () => {
+      const cuts = [{ startSec: 2, endSec: 3 }];
+      expect([mapTime(1, cuts), mapTime(2.5, cuts), mapTime(3, cuts), mapTime(5, cuts)]).toEqual([1, 2, 2, 4]);
+   });
+
+   it('splits clips around cuts and moves captions and audio with the timeline', () => {
+      const r = applyCuts(state(), [{ startSec: 2, endSec: 3 }, { startSec: 5, endSec: 6.5 }], kind);
+      expect(r.clips.map(({ assetId, inSec, outSec }) => [assetId, inSec, outSec])).toEqual([
+         ['v1', 10, 12],
+         ['v1', 13, 14],
+         ['img', 0, 1], // image keeps in = 0; its length shrinks
+         ['v2', 0.5, 4],
+      ]);
+      expect(r.clips[0].id).toBe('a');
+      expect(r.clips[1].id).not.toBe('a');
+      expect(r.removedSec).toBe(2.5);
+      expect(totalLength(r.clips)).toBe(7.5);
+      expect(r.captions.map((c) => [c.text, c.startSec, c.endSec])).toEqual([
+         ['앞', 0.5, 1.5],
+         ['뒤', 4.5, 5.5],
+      ]);
+      expect(r.audio.map((t) => t.startSec)).toEqual([1, 0, 5.5]);
+      expect(r.warnings).toEqual(['내레이션 1번이 잘린 구간과 겹칩니다. 자르지 않고 그대로 이어 재생되니 위치를 확인하세요.', '잘린 구간에 있던 자막 1개를 뺐습니다.']);
+   });
+
+   it('drops slivers shorter than the minimum clip length', () => {
+      const r = applyCuts({ clips: [{ id: 'a', assetId: 'v1', inSec: 0, outSec: 3 }], captions: [], audio: [] }, [{ startSec: 0.05, endSec: 2.95 }], kind);
+      expect(r.clips).toEqual([]);
+      expect(r.removedSec).toBe(3);
    });
 });

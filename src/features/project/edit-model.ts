@@ -135,3 +135,93 @@ export function sameAudio(a: AudioTrack[], b: AudioTrack[]) {
    return a.length === b.length && a.every((t, i) => t.assetId === b[i].assetId && t.role === b[i].role && t.startSec === b[i].startSec && t.inSec === b[i].inSec && t.outSec === b[i].outSec && t.gainDb === b[i].gainDb);
 }
 export const sameMix = (a: AudioMix, b: AudioMix) => a.originalGainDb === b.originalGainDb && a.ducking === b.ducking;
+
+/* ── Cuts (M3e): ranges on the edit's output timeline, removed by splitting clips. ───────────────────────── */
+
+export type Cut = { startSec: number; endSec: number };
+export type EditState = { clips: EditClip[]; captions: Caption[]; audio: AudioTrack[] };
+export type CutResult = EditState & { removedSec: number; warnings: string[] };
+
+/** Sorted, merged, clamped to [0, total]; empty ranges dropped. */
+export function normalizeCuts(cuts: Cut[], total: number): Cut[] {
+   const sorted = cuts
+      .map((c) => ({ startSec: Math.max(0, Math.min(c.startSec, total)), endSec: Math.max(0, Math.min(c.endSec, total)) }))
+      .filter((c) => c.endSec - c.startSec > 1e-6)
+      .sort((a, b) => a.startSec - b.startSec);
+   const out: Cut[] = [];
+   for (const c of sorted) {
+      const last = out[out.length - 1];
+      if (last && c.startSec <= last.endSec + 1e-6) last.endSec = Math.max(last.endSec, c.endSec);
+      else out.push({ ...c });
+   }
+   return out;
+}
+
+/** A detected silence as a cut that leaves `keepSec` of quiet on each side (so speech is not clipped); undefined if too short. */
+export function cutForSilence(s: Cut, keepSec: number, total: number): Cut | undefined {
+   const startSec = round2(s.startSec <= 0.01 ? 0 : s.startSec + keepSec);
+   const endSec = round2(s.endSec >= total - 0.01 ? total : s.endSec - keepSec);
+   return endSec - startSec >= MIN_CLIP_SEC ? { startSec, endSec } : undefined;
+}
+
+/** Maps a time on the old output timeline to the new one (a time inside a cut lands on the cut's start). */
+export function mapTime(t: number, cuts: Cut[]) {
+   let removed = 0;
+   for (const c of cuts) {
+      if (t >= c.endSec) removed += c.endSec - c.startSec;
+      else if (t > c.startSec) return round2(c.startSec - removed);
+   }
+   return round2(t - removed);
+}
+
+/**
+ * Removes output-timeline ranges from an edit without touching sources: clips are split around each cut (pieces shorter
+ * than MIN_CLIP_SEC are dropped), captions inside a cut are removed and later ones move earlier, narration and music move
+ * with the timeline. Narration that overlaps a cut keeps playing through it, so it is reported as a warning.
+ */
+export function applyCuts(state: EditState, rawCuts: Cut[], assetKind: (assetId: string) => Asset['kind'] | undefined): CutResult {
+   const total = totalLength(state.clips);
+   const cuts = normalizeCuts(rawCuts, total);
+   const clips: EditClip[] = [];
+   let offset = 0;
+   for (const c of state.clips) {
+      const len = c.outSec - c.inSec;
+      let pieces: Cut[] = [{ startSec: offset, endSec: offset + len }];
+      for (const cut of cuts) {
+         pieces = pieces.flatMap((p) => {
+            if (cut.endSec <= p.startSec || cut.startSec >= p.endSec) return [p];
+            return [
+               { startSec: p.startSec, endSec: cut.startSec },
+               { startSec: cut.endSec, endSec: p.endSec },
+            ].filter((q) => q.endSec - q.startSec >= MIN_CLIP_SEC - 1e-9);
+         });
+      }
+      const image = assetKind(c.assetId) === 'image';
+      pieces.forEach((p, k) => {
+         const inSec = image ? 0 : round2(c.inSec + (p.startSec - offset));
+         const outSec = image ? round2(p.endSec - p.startSec) : round2(c.inSec + (p.endSec - offset));
+         clips.push({ id: k === 0 ? c.id : newClipId(), assetId: c.assetId, inSec, outSec });
+      });
+      offset += len;
+   }
+   const newTotal = totalLength(clips);
+   const captions: Caption[] = [];
+   for (const c of state.captions) {
+      const startSec = mapTime(c.startSec, cuts);
+      const endSec = Math.min(mapTime(c.endSec, cuts), newTotal);
+      if (endSec - startSec >= MIN_CAPTION_SEC - 1e-9) captions.push({ ...c, startSec, endSec });
+   }
+   const warnings: string[] = [];
+   let voiceNo = 0;
+   const audio = state.audio.map((t) => {
+      if (t.role === 'voice') voiceNo++;
+      const end = t.startSec + (t.outSec - t.inSec);
+      if (t.role === 'voice' && cuts.some((c) => c.startSec < end && c.endSec > t.startSec)) {
+         warnings.push(`내레이션 ${voiceNo}번이 잘린 구간과 겹칩니다. 자르지 않고 그대로 이어 재생되니 위치를 확인하세요.`);
+      }
+      return { ...t, startSec: mapTime(t.startSec, cuts) };
+   });
+   const dropped = state.captions.length - captions.length;
+   if (dropped > 0) warnings.push(`잘린 구간에 있던 자막 ${dropped}개를 뺐습니다.`);
+   return { clips, captions, audio, removedSec: round2(total - newTotal), warnings };
+}

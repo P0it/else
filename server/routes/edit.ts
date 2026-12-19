@@ -12,6 +12,7 @@ import type { JobQueue } from '../jobs/queue';
 import { EdlSchema, edlDuration, PRESET_IDS, PRESETS, validateAudio, validateClips, type SourceInfo } from '../edit/edl';
 import { validateCaptions } from '../edit/captions';
 import type { TranscribeInput } from '../jobs/handlers/transcribe-edit';
+import type { SilenceInput } from '../jobs/handlers/silence-edit';
 import type { VoiceInput } from '../jobs/handlers/voice-tts';
 import type { TtsEngine, TtsVoice } from '../voice/tts';
 import type { RenderInput } from '../jobs/handlers/render-edit';
@@ -35,6 +36,7 @@ const PreviewBody = EdlSchema.extend({
 const PreviewKey = z.object({ id: z.string().uuid(), key: z.string().regex(/^[a-f0-9]{24}$/) });
 const ACTIVE = ['queued', 'running'];
 const VoiceBody = z.object({ text: z.string().trim().min(1).max(5000), voiceId: z.string().min(1).max(200), rate: z.number().int().min(-5).max(5).default(0) });
+const SilenceBody = z.object({ editVersionId: z.string().uuid(), noiseDb: z.number().int().min(-60).max(-20).default(-35), minSec: z.number().min(0.3).max(5).default(0.8) });
 const TranscribeBody = z.object({ editVersionId: z.string().uuid(), language: z.enum(['ko', 'en', 'auto']) });
 
 export function registerEditRoutes(
@@ -95,7 +97,8 @@ export function registerEditRoutes(
       const jobs = mine.filter((j) => j.type === 'edit.render').slice(0, 20);
       const transcriptions = mine.filter((j) => j.type === 'edit.transcribe').slice(0, 5);
       const voiceJobs = mine.filter((j) => j.type === 'voice.tts').slice(0, 5);
-      return { renders: edits.listRenders(project.id), jobs, transcriptions, voiceJobs };
+      const silenceJobs = mine.filter((j) => j.type === 'edit.silence').slice(0, 5);
+      return { renders: edits.listRenders(project.id), jobs, transcriptions, voiceJobs, silenceJobs };
    });
 
    app.post('/api/projects/:id/renders', async (req, reply) => {
@@ -195,6 +198,18 @@ export function registerEditRoutes(
       if (!whisperModel()) return reply.code(409).send({ code: 'NO_MODEL', message: '음성 인식 모델이 없습니다' });
       const input: TranscribeInput = { projectId: project.id, ...body.data };
       return reply.code(201).send({ jobId: queue.enqueue('edit.transcribe', input).id });
+   });
+
+   /** Find quiet stretches of a saved edit version (job output = cut proposal). Nothing changes until the owner applies cuts. */
+   app.post('/api/projects/:id/silence', async (req, reply) => {
+      const project = projectOf(req.params);
+      if (!project) return reply.code(404).send({ code: 'NOT_FOUND' });
+      const body = SilenceBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ code: 'INVALID', message: body.error.issues[0]?.message ?? '설정이 올바르지 않습니다' });
+      const version = edits.getVersion(body.data.editVersionId);
+      if (!version || version.projectId !== project.id) return reply.code(404).send({ code: 'NOT_FOUND', message: '편집 버전을 찾을 수 없습니다' });
+      const input: SilenceInput = { projectId: project.id, ...body.data };
+      return reply.code(201).send({ jobId: queue.enqueue('edit.silence', input).id });
    });
 
    /** Rendered MP4 with HTTP Range. Path comes from the DB (basename only) inside workspace/renders. */

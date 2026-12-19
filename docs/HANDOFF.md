@@ -46,24 +46,22 @@ pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 - 전체 e2e 139 passed / 17 skipped (M3d 기준).
 - Mac에서는 아직 한 번도 실행하지 않았다. 첫 실행에서 플랫폼 차이로 실패하는 테스트가 있으면 그것부터 확인한다.
 
-## Mac 확인 결과 (2026-12-19, `mac-port`, FFmpeg 9.1 homebrew-ffmpeg 탭)
+## Mac 확인 결과 (2026-12-19, FFmpeg 9.1 homebrew-ffmpeg 탭 + whisper.cpp)
 - 화면(unit) 140 passed, 서버 73 passed / 1 skipped, lint 0, typecheck 0, e2e 139 passed / 17 skipped. darwin 스크린샷 세트(29장 × 2 해상도)가 win32와 같은 이름으로 모두 통과.
-- Homebrew 기본 `ffmpeg`에는 libass가 없어 자막 입히기가 안 된다. `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg`를 쓴다. 이 빌드에는 `subtitles`·`loudnorm`·`sidechaincompress`가 있고 `whisper`는 없다(음성 인식만 안 됨).
+- Homebrew 기본 `ffmpeg`에는 libass·whisper가 없다. `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-whisper.cpp`(소스 빌드, 약 10분)로 `subtitles`·`whisper`·`loudnorm`·`sidechaincompress`가 모두 생긴다.
+- 음성 인식 모델 `workspace/models/ggml-small.bin`(SHA-256 확인)과 `say` 한국어 음성(Yuna 등)이 있어 서버 테스트가 건너뛰는 것 없이 모두 돈다.
+- M3e(편집 미리보기, 대본 미리보기·컷 제안)는 Mac에서 만들었다. Windows에서는 아직 실행해 보지 않았다.
 
 ## 다음 할 일 (우선순위 순)
-1. **Mac 남은 점검**
-   - `whisper` 필터가 있는 FFmpeg 빌드를 쓸지 결정(음성 인식).
-   - `say` 한국어 음성으로 "AI 음성 만들기"가 되는지(Windows에서만 검증됨).
-2. **M4 — 실제 영상 2편 만들기 (PRD 마일스톤)**: 소유자가 직접 앱으로 두 편을 만들며 품질·걸린 시간·비용을 기록하고, 불편한 점을 고친다. P1로 넘어가기 전 관문.
-   - 실제 사람 목소리(한국어) 영상으로 자막 음성 인식 품질 확인. 지금까지는 합성 음성으로만 확인했다.
-3. **M3 남은 것 (PRD FR-05)**
-   - 대본(음성 인식 결과) 미리보기와 컷 제안 → 적용/되돌리기. 아직 없다.
-   - 편집 화면 미리보기에서 자막·내레이션·음악을 함께 듣고 보기. 지금은 렌더 결과에서만 확인된다.
-   - OTIO/FCPXML 내보내기는 실제 편집기에서 검증될 때만(PRD).
-4. **선택**
+1. **M4 — 실제 영상 2편 만들기 (PRD 마일스톤)**: 소유자가 직접 앱으로 두 편을 만들며 품질·걸린 시간·비용을 기록하고, 불편한 점을 고친다. P1로 넘어가기 전 관문.
+   - 실제 사람 목소리(한국어) 영상으로 음성 인식·컷 제안 품질 확인. 지금까지는 합성 음성과 시험 톤으로만 확인했다.
+2. **M4b(레퍼런스 스카우트)**: 위 "현재 상태"의 두 결정(구현 여부, 라이선스 표시)을 소유자가 정하면 구현.
+3. **선택**
    - 외부 AI 음성 API 직접 연결: 서비스(ElevenLabs, Typecast, 클로바더빙 등)를 고르고 키 보관·비용 확인 절차를 정한 뒤 어댑터로 추가. 지금은 수동 핸드오프로 쓴다.
    - 덕킹 강도 조절 UI(지금은 고정값).
-5. 그 뒤 P1(FR-08 Growth: 변형 계보, 캡션·해시태그 내보내기, 플랫폼별 안전 영역, 게시 URL·지표 수동 기록).
+   - 컷 제안에서 후보 구간만 들어 보기(지금은 미리보기로 전체를 확인).
+   - OTIO/FCPXML 내보내기는 실제 편집기에서 검증될 때만(PRD).
+4. 그 뒤 P1(FR-08 Growth: 변형 계보, 캡션·해시태그 내보내기, 플랫폼별 안전 영역, 게시 URL·지표 수동 기록).
 
 ## 작업 방식 메모 (소유자 선호)
 - 스킬·플러그인 절차와 서브에이전트는 쓰지 않는다. 판단해서 바로 진행한다.

@@ -25,15 +25,10 @@ import { StatusChip } from '@/patterns/StatusChip';
 import { formatTime, jobStatusChip } from '@/patterns/JobRow';
 import { ACTIVE_JOB, api, ApiError, renderMediaUrl, type ApprovalChecklist, type Job, type Project, type Render } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, timecode } from '@/lib/format';
 import { FIT_LABELS, PRESET_LABELS, REVIEW_CHECKLIST } from '@/features/labels';
 
-/** 1.25 → "00:01.25" (timecode for notes; deterministic, no locale). */
-export function timecode(sec: number) {
-   const m = Math.floor(sec / 60);
-   const s = sec - m * 60;
-   return `${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
-}
+export { timecode };
 const renderLabel = (r: Render) => `${r.editVersionLabel ?? '삭제된 버전'} · ${PRESET_LABELS[r.preset]} · ${formatTime(r.createdAt)}`;
 const NO_COMPARE = 'none';
 const EMPTY_CHECKS: ApprovalChecklist = { quality: false, identity: false, rights: false, facts: false, disclosure: false };

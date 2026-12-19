@@ -16,6 +16,8 @@ copyFileSync('public/demo-media/clip-rain-city.mp4', path.join(media, 'trip', 'c
 mkdirSync(path.join(media, 'edit'), { recursive: true });
 copyFileSync('public/demo-media/clip-neon-alley.mp4', path.join(media, 'edit', 'neon-alley.mp4'));
 copyFileSync('public/demo-media/neon-alley.jpg', path.join(media, 'edit', 'neon-still.jpg'));
+// 6 s talk with a 2 s pause (tone, quiet from 2 to 4 s, tone) for silence cuts
+execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=25:d=6', '-f', 'lavfi', '-i', "sine=f=330:d=6,volume='if(between(t,2,4),0,0.5)':eval=frame", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path.join(media, 'edit', 'talk-pause.mp4')]);
 // M3d sound sources: a narration recording (synthetic voice fixture) and 12 s of "music" (a soft tone made by FFmpeg)
 mkdirSync(path.join(media, 'audio'), { recursive: true });
 copyFileSync('tests/fixtures/speech-en.wav', path.join(media, 'audio', 'narration-en.wav'));

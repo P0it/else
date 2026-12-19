@@ -64,6 +64,7 @@ import {
 import { AudioPanel } from '@/features/project/stages/AudioPanel';
 import { CaptionsPanel } from '@/features/project/stages/CaptionsPanel';
 import { EditPreview } from '@/features/project/stages/EditPreview';
+import { CutsPanel } from '@/features/project/stages/CutsPanel';
 
 const sec = (n: number) => `${n.toFixed(2)}초`;
 const DEFAULT_MIX: AudioMix = { originalGainDb: 0, ducking: true };
@@ -251,7 +252,7 @@ export function EditStage({ project }: { project: Project }) {
    const rendersQ = useQuery({
       queryKey: ['renders', project.id],
       queryFn: () => api.renders(project.id),
-      refetchInterval: (q) => ([...(q.state.data?.jobs ?? []), ...(q.state.data?.transcriptions ?? []), ...(q.state.data?.voiceJobs ?? [])].some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
+      refetchInterval: (q) => ([...(q.state.data?.jobs ?? []), ...(q.state.data?.transcriptions ?? []), ...(q.state.data?.voiceJobs ?? []), ...(q.state.data?.silenceJobs ?? [])].some((j) => ACTIVE_JOB.includes(j.status)) ? 1000 : false),
    });
 
    const versions = useMemo(() => versionsQ.data?.versions ?? [], [versionsQ.data]);
@@ -479,6 +480,21 @@ export function EditStage({ project }: { project: Project }) {
                      total={total}
                      base={base}
                      dirty={dirty}
+                     transcriptions={rendersQ.data?.transcriptions ?? []}
+                  />
+                  <CutsPanel
+                     projectId={project.id}
+                     base={base}
+                     dirty={dirty}
+                     state={{ clips, captions, audio }}
+                     onChange={(s) => {
+                        setClips(s.clips);
+                        setCaptions(s.captions);
+                        setAudio(s.audio);
+                        setSelected(0);
+                     }}
+                     assetsById={assetsById}
+                     silenceJobs={rendersQ.data?.silenceJobs ?? []}
                      transcriptions={rendersQ.data?.transcriptions ?? []}
                   />
                   <AudioPanel

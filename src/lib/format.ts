@@ -24,3 +24,10 @@ export function nearestRatio(w?: number, h?: number): '16/9' | '9/16' | '1/1' | 
    ] as const;
    return options.reduce((best, cur) => (Math.abs(cur[1] - r) < Math.abs(best[1] - r) ? cur : best))[0];
 }
+
+/** 1.25 → "00:01.25" (mm:ss.cc on a timeline; deterministic, no locale). */
+export function timecode(sec: number) {
+   const m = Math.floor(sec / 60);
+   const s = sec - m * 60;
+   return `${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
+}

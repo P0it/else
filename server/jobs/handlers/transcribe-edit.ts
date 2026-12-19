@@ -5,9 +5,9 @@ import type { JobHandler } from '../queue';
 import { runProcess } from '../process';
 import type { AssetRepo } from '../../assets/repo';
 import type { EditRepo } from '../../edit/repo';
-import { resolveInsideRoots } from '../../paths';
 import { FFMPEG_INSTALL_HINT, locateTool } from '../../tools';
-import { buildTranscribeArgs, edlDuration, progressSeconds, type RenderAudio, type RenderClip } from '../../edit/edl';
+import { buildTranscribeArgs, edlDuration, progressSeconds } from '../../edit/edl';
+import { prepareEdl } from '../../edit/prepare';
 import { parseSrt } from '../../edit/captions';
 
 type Deps = { edits: EditRepo; assets: AssetRepo; tempDir: string; model: () => string | undefined; roots: () => string[]; env: NodeJS.ProcessEnv };
@@ -28,24 +28,8 @@ export function transcribeEditHandler(deps: Deps): JobHandler {
       const ffmpeg = locateTool('ffmpeg', deps.env);
       if (!ffmpeg) throw new Error(`FFmpeg를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
-      const clips: RenderClip[] = [];
-      for (const [i, c] of version.clips.entries()) {
-         const row = deps.assets.get(c.assetId);
-         if (!row) throw new Error(`${i + 1}번 클립: 라이브러리에 없는 에셋입니다`);
-         let file: string;
-         try {
-            file = await resolveInsideRoots(row.path, deps.roots());
-         } catch (e) {
-            throw new Error(`${i + 1}번 클립 원본을 읽을 수 없습니다 (${path.basename(row.path)}): ${(e as Error).message}`);
-         }
-         clips.push({ file, kind: row.kind as 'image' | 'video', hasAudio: row.kind === 'video' && !!row.audio_codec, inSec: c.inSec, outSec: c.outSec });
-      }
-      const voice: RenderAudio[] = [];
-      for (const a of version.audio.filter((x) => x.role === 'voice')) {
-         const row = deps.assets.get(a.assetId);
-         if (!row) throw new Error('내레이션: 라이브러리에 없는 에셋입니다');
-         voice.push({ file: await resolveInsideRoots(row.path, deps.roots()), role: 'voice', startSec: a.startSec, inSec: a.inSec, outSec: a.outSec, gainDb: a.gainDb });
-      }
+      const { clips, audio } = await prepareEdl(version, deps.assets, deps.roots(), { checkCaptions: false });
+      const voice = audio.filter((t) => t.role === 'voice');
       const originalAudible = clips.some((c) => c.hasAudio) && version.mix.originalGainDb > -60;
       if (!originalAudible && voice.length === 0) throw new Error('소리가 있는 클립이나 내레이션이 없어 인식할 음성이 없습니다');
 

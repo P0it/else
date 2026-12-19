@@ -196,6 +196,8 @@ export type RenderFit = 'contain' | 'cover';
 export type PreviewAspect = '16:9' | '9:16';
 /** The current (possibly unsaved) edit plus output options, as sent for a low-resolution preview. */
 export type PreviewRequest = { clips: EditClip[]; captions: Caption[]; audio: AudioTrack[]; mix: AudioMix; aspect: PreviewAspect; fit: RenderFit; burnCaptions: boolean; loudness: RenderLoudness };
+/** edit.silence job output: quiet stretches on the saved version's output timeline. */
+export type SilenceProposal = { editVersionId: string; noiseDb: number; minSec: number; totalSec: number; silences: { startSec: number; endSec: number }[] };
 export type PreviewStart = { key: string; ready: boolean; jobId?: string };
 export type Render = {
    id: string;
@@ -271,13 +273,14 @@ export const api = {
 
    edits: (projectId: string) => request<{ versions: EditVersion[] }>('GET', `/api/projects/${projectId}/edits`),
    createEdit: (projectId: string, input: { clips: EditClip[]; captions?: Caption[]; audio?: AudioTrack[]; mix?: AudioMix; note?: string; parentId?: string | null }) => request<EditVersion>('POST', `/api/projects/${projectId}/edits`, input),
-   renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[]; transcriptions?: Job[]; voiceJobs?: Job[] }>('GET', `/api/projects/${projectId}/renders`),
+   renders: (projectId: string) => request<{ renders: Render[]; jobs: Job[]; transcriptions?: Job[]; voiceJobs?: Job[]; silenceJobs?: Job[] }>('GET', `/api/projects/${projectId}/renders`),
    render: (projectId: string, input: { editVersionId: string; preset: RenderPresetId; fit: RenderFit; burnCaptions?: boolean; loudness?: RenderLoudness }) =>
       request<{ jobId: string }>('POST', `/api/projects/${projectId}/renders`, input),
    asr: () => request<AsrStatus>('GET', '/api/asr'),
    voices: () => request<VoiceStatus>('GET', '/api/voice'),
    makeVoice: (projectId: string, input: { text: string; voiceId: string; rate: number }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/voice`, input),
    preview: (projectId: string, input: PreviewRequest) => request<PreviewStart>('POST', `/api/projects/${projectId}/preview`, input),
+   findSilence: (projectId: string, input: { editVersionId: string; minSec: number }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/silence`, input),
    transcribe: (projectId: string, input: { editVersionId: string; language: CaptionLanguage }) => request<{ jobId: string }>('POST', `/api/projects/${projectId}/transcribe`, input),
 
    notes: (renderId: string) => request<{ notes: ReviewNote[] }>('GET', `/api/renders/${renderId}/notes`),

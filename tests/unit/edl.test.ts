@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRenderArgs, edlDuration, EdlSchema, progressSeconds, validateClips } from '../../server/edit/edl';
+import { buildRenderArgs, buildSilenceArgs, edlDuration, EdlSchema, parseSilences, progressSeconds, validateClips } from '../../server/edit/edl';
 
 const A = '11111111-1111-4111-8111-111111111111';
 
@@ -61,5 +61,34 @@ describe('render arguments', () => {
       expect(progressSeconds('out_time_us=2500000')).toBe(2.5);
       expect(progressSeconds('out_time_ms=1000000')).toBe(1);
       expect(progressSeconds('frame=12')).toBeUndefined();
+   });
+});
+
+describe('silence detection', () => {
+   it('reads silencedetect metadata, closing a silence that runs to the end', () => {
+      const meta = ['frame:10 pts:48000 pts_time:1', 'lavfi.silence_start=1.002', 'frame:20 pts:120000 pts_time:2.5', 'lavfi.silence_end=2.5', 'lavfi.silence_duration=1.498', 'lavfi.silence_start=3.6'].join('\n');
+      expect(parseSilences(meta, 4)).toEqual([
+         { startSec: 1.002, endSec: 2.5 },
+         { startSec: 3.6, endSec: 4 },
+      ]);
+      expect(parseSilences('lavfi.silence_start=-0.01\r\nlavfi.silence_end=0.9\r\n', 4)).toEqual([{ startSec: 0, endSec: 0.9 }]);
+      expect(parseSilences('', 4)).toEqual([]);
+   });
+
+   it('builds a silencedetect graph over clip sound and narration only', () => {
+      const args = buildSilenceArgs({
+         clips: [{ file: 'a.mp4', kind: 'video', hasAudio: true, inSec: 1, outSec: 3 }],
+         voice: [
+            { file: 'v.wav', role: 'voice', startSec: 0.5, inSec: 0, outSec: 1, gainDb: 0 },
+            { file: 'm.wav', role: 'music', startSec: 0, inSec: 0, outSec: 2, gainDb: 0 },
+         ],
+         noiseDb: -35,
+         minSec: 0.8,
+         metaOut: 'C:\\tmp\\meta.txt',
+      });
+      const graph = args[args.indexOf('-filter_complex') + 1];
+      expect(graph).toContain('silencedetect=n=-35dB:d=0.800');
+      expect(graph).toContain('ametadata=mode=print:file=C\\\\:/tmp/meta.txt');
+      expect(args.filter((a) => a === '-i')).toHaveLength(2); // clip + narration; music left out
    });
 });
