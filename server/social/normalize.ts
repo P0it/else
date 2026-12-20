@@ -108,3 +108,36 @@ export function redditPostsFromOutput(output: unknown): ObservedPost[] {
       return [{ url, title: str(r.title).slice(0, 300), subreddit: str(r.subreddit).slice(0, 80), score: num(r.likes), comments: num(r.comments), postedAt: str(r.postedAt) || null, text: str(r.text).replace(/\s+/g, ' ').trim().slice(0, 400) }];
    });
 }
+
+export type ObservedXPost = { url: string; text: string; creator: string; publishedAt: string | null; metrics: Metric[] };
+
+/** X posts from the free search (found through Google, so coverage is partial). */
+export function xPostsFromOutput(output: unknown): ObservedXPost[] {
+   const list = output && typeof output === 'object' && Array.isArray((output as { posts?: unknown }).posts) ? (output as { posts: unknown[] }).posts : [];
+   return list.flatMap((p) => {
+      if (!p || typeof p !== 'object') return [];
+      const r = p as RawVideo;
+      let u: URL;
+      try {
+         u = new URL(str(r.url));
+      } catch {
+         return [];
+      }
+      const m = u.pathname.match(/^\/([\w]+)\/status\/(\d+)/);
+      if (u.protocol !== 'https:' || !/^(www\.)?(x|twitter)\.com$/.test(u.hostname) || !m) return [];
+      return [
+         {
+            url: `https://x.com/${m[1]}/status/${m[2]}`,
+            text: str(r.text).replace(/\s+/g, ' ').trim().slice(0, 400),
+            creator: str(r.author?.handle).slice(0, 120),
+            publishedAt: str(r.postedAt) || null,
+            metrics: [
+               { label: '조회수', value: num(r.views), unit: '회' },
+               { label: '좋아요', value: num(r.likes), unit: '개' },
+               { label: '댓글', value: num(r.comments), unit: '개' },
+               { label: '리포스트', value: num(r.reposts), unit: '회' },
+            ],
+         },
+      ];
+   });
+}

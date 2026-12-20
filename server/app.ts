@@ -38,6 +38,8 @@ import { createScoutRepo } from './scout/repo';
 import { registerScoutRoutes } from './routes/scout';
 import { createMonidClient, type SocialClient } from './social/monid';
 import { fakeSocialClient } from './social/fake';
+import { createDailyRepo, DAILY_JOB, dailyRadarHandler, scheduleDailyRadar } from './radar/daily';
+import { registerRadarRoutes } from './routes/radar';
 import type { AgentRunner } from './agent/types';
 import { registerAgentRoutes } from './routes/agent';
 
@@ -56,6 +58,8 @@ export type AppOptions = {
    agentRunner?: AgentRunner;
    /** Public social data (Monid free tier). Default: the Monid CLI; ELSE_AGENT_FAKE=1 selects demo data. */
    socialClient?: SocialClient;
+   /** Daily radar auto-pull (once a day while the app runs). Default on; tests turn it off. */
+   dailySchedule?: boolean;
 };
 
 const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
@@ -104,6 +108,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const agents = createAgentRepo(db);
    const scout = createScoutRepo(db);
    const runner = opts.agentRunner ?? (env.ELSE_AGENT_FAKE === '1' ? fakeAgentRunner : createSdkRunner(env));
+   const daily = createDailyRepo(db);
    const social = opts.socialClient ?? (env.ELSE_AGENT_FAKE === '1' ? fakeSocialClient : createMonidClient(env));
    const queue = createJobQueue(
       db,
@@ -128,14 +133,17 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
          }),
          'agent.director': agentDirectorHandler({ creative, agents, runner }),
          'agent.scout': agentScoutHandler({ scout, agents, runner, client: social }),
+         [DAILY_JOB]: dailyRadarHandler({ daily, client: social }),
       },
       { onCancelWaiting: (jobId) => agents.rejectPendingForJob(jobId, 'owner') }
    );
    const interrupted = queue.recoverInterrupted();
    if (interrupted) app.log.warn({ interrupted }, 'jobs marked interrupted after restart');
    queue.start();
+   const stopDaily = opts.dailySchedule === false ? () => undefined : scheduleDailyRadar({ daily, enqueue: (day) => queue.enqueue(DAILY_JOB, { day }) });
 
    app.addHook('onClose', async () => {
+      stopDaily();
       queue.abortAll();
       db.close();
    });
@@ -153,5 +161,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
    registerAgentRoutes(app, { db, creative, agents, queue });
    registerScoutRoutes(app, { db, creative, scout, queue });
+   registerRadarRoutes(app, { daily, scout, queue });
    return app;
 }

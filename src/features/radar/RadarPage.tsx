@@ -21,6 +21,7 @@ import { IDEA_STATUS_LABELS, LANE_LABELS, MEDIUM_LABELS } from '@/features/label
 import { IdeaInspector } from '@/features/radar/IdeaInspector';
 import { formatObserved } from '@/features/radar/format';
 import { ScoutPanel } from '@/features/radar/ScoutPanel';
+import { DailyPanel } from '@/features/radar/DailyPanel';
 import { cn } from '@/lib/cn';
 
 const LANES: { value: 'all' | IdeaLane; label: string }[] = [
@@ -31,8 +32,9 @@ const LANES: { value: 'all' | IdeaLane; label: string }[] = [
 ];
 const TABS = [
    { value: 'inspiration', label: '영감' },
-   { value: 'evidence', label: '근거' },
+   { value: 'daily', label: '데일리' },
    { value: 'references', label: '레퍼런스' },
+   { value: 'evidence', label: '근거' },
 ];
 
 export function RadarPage() {
@@ -85,7 +87,7 @@ export function RadarPage() {
             options={
                <>
                   <WorkspaceTabList tabs={TABS} label="레이더 보기" />
-                  <div role="group" aria-label="레인" className={cn('flex items-center gap-1', tab === 'references' && 'hidden')}>
+                  <div role="group" aria-label="레인" className={cn('flex items-center gap-1', (tab === 'references' || tab === 'daily') && 'hidden')}>
                      {LANES.map((l) => (
                         <Button
                            key={l.value}
@@ -222,11 +224,14 @@ export function RadarPage() {
                      <EmptyState icon={SearchX} title="기록된 출처가 없습니다" description="아이디어 상세에서 출처를 추가하면 여기에 모입니다." />
                   )}
                </WorkspaceTabPanel>
+               <WorkspaceTabPanel value="daily" className="min-h-0 flex-1 overflow-auto p-4">
+                  <DailyPanel />
+               </WorkspaceTabPanel>
                <WorkspaceTabPanel value="references" className="min-h-0 flex-1 overflow-auto p-4">
                   <ScoutPanel ideas={ideas} />
                </WorkspaceTabPanel>
             </div>
-            {selected && tab !== 'references' && (
+            {selected && tab !== 'references' && tab !== 'daily' && (
                <Inspector
                   open={inspectorOpen}
                   onOpenChange={(o) => {

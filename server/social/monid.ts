@@ -22,6 +22,7 @@ export const FREE_ENDPOINTS = {
    youtubeChannelVideos: '/free/youtube/channel-videos',
    tiktokAccountVideos: '/free/tiktok/videos',
    redditSearch: '/free/reddit/search',
+   xSearch: '/free/x/search',
 } as const;
 export type FreeEndpoint = (typeof FREE_ENDPOINTS)[keyof typeof FREE_ENDPOINTS];
 const ALLOWED = new Set<string>(Object.values(FREE_ENDPOINTS));

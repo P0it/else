@@ -39,3 +39,29 @@ test('run the scout, link a found video to an idea, and see it as that idea’s 
    await page.getByRole('tab', { name: '근거' }).click();
    await expect(page.getByRole('cell', { name: 'YouTube · [데모] 새벽 산책 브이로그' })).toBeVisible();
 });
+
+test('daily radar: add a keyword and an account, pull today, keep a video in the inbox', async ({ page }) => {
+   await open(page, '/radar');
+   await page.getByRole('tab', { name: '데일리' }).click();
+   await page.getByLabel('관심 키워드 (최대 8개)').fill('오늘 철학');
+   await page.getByLabel('관심 키워드 (최대 8개)').press('Enter');
+   await expect(page.getByRole('list', { name: '관심 키워드 (최대 8개) 목록' }).getByText('오늘 철학')).toBeVisible();
+   await page.getByLabel('지켜볼 Instagram 계정 (최대 10개)').fill('@demo_ig');
+   await page.getByLabel('지켜볼 Instagram 계정 (최대 10개)').press('Enter');
+   await expect(page.getByText('@demo_ig')).toBeVisible();
+
+   await page.getByRole('button', { name: '지금 가져오기' }).click();
+   await expect(page.getByText(/마지막 가져오기 — 새 항목 4개/)).toBeVisible({ timeout: 15000 });
+   for (const name of ['TikTok', 'YouTube', 'Instagram', 'X']) await expect(page.getByRole('region', { name: new RegExp(`^${name}`) })).toBeVisible();
+   await expect(page.getByText('[데모] 오래된 영상')).toHaveCount(0);
+   await expect(page.getByRole('region', { name: /^X/ }).getByRole('button', { name: /받은편지함에 담기/ })).toHaveCount(0);
+
+   const axe = await new AxeBuilder({ page }).include('main').analyze();
+   expect(axe.violations).toEqual([]);
+
+   const tiktok = page.getByRole('region', { name: /^TikTok/ });
+   await tiktok.getByRole('button', { name: /받은편지함에 담기/ }).click();
+   await expect(tiktok.getByText('받은편지함에 있음')).toBeVisible();
+   await page.getByRole('tab', { name: '레퍼런스' }).click();
+   await expect(page.getByRole('article', { name: /오늘 철학 틱톡/ })).toBeVisible();
+});

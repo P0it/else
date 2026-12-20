@@ -40,3 +40,30 @@ export const scoutApi = {
    newIdea: (id: string, input: ScoutNewIdea) => request<{ reference: ScoutReference; idea: Idea }>('POST', `/api/scout/references/${id}/new-idea`, input),
    discard: (id: string) => request<{ reference: ScoutReference }>('POST', `/api/scout/references/${id}/discard`, {}),
 };
+
+/** Daily radar (free approximation of what is moving today). Mirrors server/radar/daily.ts and server/routes/radar.ts. */
+export type WatchItem = { id: string; kind: 'keyword' | 'instagram'; value: string; createdAt: string };
+export type DailyPlatform = 'youtube' | 'tiktok' | 'instagram' | 'x';
+export type DailyItem = {
+   id: string;
+   day: string;
+   platform: DailyPlatform;
+   source: string;
+   url: string;
+   title: string;
+   creator: string;
+   publishedAt: string | null;
+   metrics: ScoutMetric[];
+   observedAt: string;
+   provenance: string;
+   referenceId: string | null;
+};
+
+export const radarApi = {
+   watch: () => request<{ watch: WatchItem[] }>('GET', '/api/radar/watch'),
+   addWatch: (kind: WatchItem['kind'], value: string) => request<{ watch: WatchItem[] }>('POST', '/api/radar/watch', { kind, value }),
+   removeWatch: (id: string) => request<{ watch: WatchItem[] }>('DELETE', `/api/radar/watch/${id}`),
+   daily: (day?: string) => request<{ day: string; today: string; items: DailyItem[]; days: { day: string; count: number }[] }>('GET', `/api/radar/daily${day ? `?day=${day}` : ''}`),
+   run: () => request<JobDetail>('POST', '/api/radar/daily/run', {}),
+   keep: (id: string) => request<{ item: DailyItem; reference: ScoutReference; alreadyInInbox: boolean }>('POST', `/api/radar/daily/items/${id}/keep`, {}),
+};

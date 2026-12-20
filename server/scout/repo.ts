@@ -118,6 +118,22 @@ export function createScoutRepo(db: Db) {
             ).changes;
          return changes ? get(id)! : null;
       },
+      /** A video the owner picked from the daily radar: kept as observed, no lane and no analysis yet. */
+      addFromDaily(input: { jobId: string | null; topic: string; video: ObservedVideo; observedAt: string; provenance: string }) {
+         const id = randomUUID();
+         const v = input.video;
+         const changes = db
+            .prepare(
+               `insert into scout_references(id, job_id, topic, url, platform, title, creator, published_at, duration_sec, thumbnail_url, observed_at, provenance, metrics, analysis, status, created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', 'new', ?) on conflict(url) do nothing`
+            )
+            .run(id, input.jobId, input.topic, v.url, v.platform, v.title, v.creator, v.publishedAt, v.durationSec, v.thumbnailUrl, input.observedAt, input.provenance, JSON.stringify(v.metrics), now()).changes;
+         return changes ? get(id)! : null;
+      },
+      byUrl(url: string) {
+         const r = db.prepare('select * from scout_references where url = ?').get(url) as Row | undefined;
+         return r && dto(r);
+      },
       /** A link the scout could not read (private, removed, rate limited): left for the owner to open. */
       flag(input: { runId: string; jobId: string; topic: string; url: string; platform: Platform; reason: string }) {
          const id = randomUUID();
