@@ -20,6 +20,7 @@ import { api, assetThumbUrl, type IdeaLane } from '@/lib/api';
 import { IDEA_STATUS_LABELS, LANE_LABELS, MEDIUM_LABELS } from '@/features/labels';
 import { IdeaInspector } from '@/features/radar/IdeaInspector';
 import { formatObserved } from '@/features/radar/format';
+import { ScoutPanel } from '@/features/radar/ScoutPanel';
 import { cn } from '@/lib/cn';
 
 const LANES: { value: 'all' | IdeaLane; label: string }[] = [
@@ -31,6 +32,7 @@ const LANES: { value: 'all' | IdeaLane; label: string }[] = [
 const TABS = [
    { value: 'inspiration', label: '영감' },
    { value: 'evidence', label: '근거' },
+   { value: 'references', label: '레퍼런스' },
 ];
 
 export function RadarPage() {
@@ -83,7 +85,7 @@ export function RadarPage() {
             options={
                <>
                   <WorkspaceTabList tabs={TABS} label="레이더 보기" />
-                  <div role="group" aria-label="레인" className="flex items-center gap-1">
+                  <div role="group" aria-label="레인" className={cn('flex items-center gap-1', tab === 'references' && 'hidden')}>
                      {LANES.map((l) => (
                         <Button
                            key={l.value}
@@ -220,8 +222,11 @@ export function RadarPage() {
                      <EmptyState icon={SearchX} title="기록된 출처가 없습니다" description="아이디어 상세에서 출처를 추가하면 여기에 모입니다." />
                   )}
                </WorkspaceTabPanel>
+               <WorkspaceTabPanel value="references" className="min-h-0 flex-1 overflow-auto p-4">
+                  <ScoutPanel ideas={ideas} />
+               </WorkspaceTabPanel>
             </div>
-            {selected && (
+            {selected && tab !== 'references' && (
                <Inspector
                   open={inspectorOpen}
                   onOpenChange={(o) => {

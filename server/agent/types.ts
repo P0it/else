@@ -14,6 +14,8 @@ export type AgentDefinition = {
    name: string;
    systemPrompt: string;
    maxTurns: number;
+   /** Tiers this agent may use without a person. Default: read and propose. */
+   allowedTiers?: readonly RiskTier[];
 };
 
 export type AgentRunRequest = {

@@ -40,7 +40,7 @@ export type ProposalDto = ReturnType<typeof proposalDto>;
 export function createAgentRepo(db: Db) {
    const runRow = (id: string) => db.prepare('select * from agent_runs where id = ?').get(id) as RunRow | undefined;
    const repo = {
-      startRun(input: { jobId: string; agent: string; actor: string; projectId: string }) {
+      startRun(input: { jobId: string; agent: string; actor: string; projectId: string | null }) {
          const id = randomUUID();
          db.prepare('insert into agent_runs(id, job_id, agent, actor, project_id, status, created_at) values (?, ?, ?, ?, ?, ?, ?)').run(
             id,

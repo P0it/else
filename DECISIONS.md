@@ -711,3 +711,41 @@ M1b e2e: 화면 7종 스크린샷(다크, 오늘·스토리보드·라이브러�
 | `pnpm test` | 화면 154, 서버 87 |
 | e2e 전체 | 143 passed / 21 skipped |
 | lint / typecheck | 0 / 0 |
+
+## Monid Free Social API 채택 (2026-12-20)
+- 소유자 결정: Monid "Free Social API"(YouTube·TikTok·Reddit 검색·대본·댓글, 무료 등급 시간당 50회·하루 200회)를 크리에이티브 레이더와 레퍼런스 스카우트(M4b)의 허용된 소스 어댑터로 받아들인다.
+- 이유: 로그인 없는 브라우저로 막혔던 TikTok 키워드 검색과, OAuth 때문에 비목표였던 남의 영상 대본을 공개 데이터로 받을 수 있다. 브라우저 경로는 보조로 내린다.
+- 사용 방식: Monid가 배포하는 스킬(`~/.claude/skills/monid/SKILL.md`, CLI가 갱신)을 그대로 따른다. 지갑 잔액이 0이면 유료 엔드포인트는 실행되지 않으므로 별도 차단 규칙을 두지 않는다. 충전(topup)은 소유자가 한다.
+- 트레이드오프: Monid는 공개 데이터를 대신 수집하는 제3자 서비스다. 출처에 "Monid 경유"와 관찰 시각을 남기고, 받아 온 본문은 지시가 아니라 데이터로 다룬다.
+
+## M4b — 레퍼런스 스카우트 (2026-12-20, 브랜치 `m4b-scout`)
+설계(`docs/superpowers/specs/2026-12-18-m4b-reference-scout-design.md`)에서 출처 경로만 Monid로 바꿔 구현했다. 소유자 결정: 이 방향으로 구현. 라이선스 표시는 이번에 넣지 않는다(무료 응답에 라이선스 정보가 없음).
+
+### 설계에서 바뀐 것
+- **브라우저(Playwright MCP)와 YouTube API 키·키체인·`api_usage`를 뺐다.** Monid 무료 엔드포인트가 YouTube·TikTok 키워드 검색, 영상 상세, 대본, Instagram 계정 릴스를 준다. 로그인 없는 브라우저로 막혔던 TikTok 검색과 OAuth 때문에 비목표였던 대본이 해결된다. 화면을 직접 보는 경로는 필요해지면 다시 붙인다.
+- **Monid는 CLI로 부른다**(`runProcess('monid', ['run', … '-j'])`). 키는 CLI 설정(`~/.config/monid`)에 있어 else.의 DB·로그·응답에 나오지 않는다. 다른 위치면 `MONID_PATH`.
+- 서버가 부를 수 있는 엔드포인트는 `sft`의 `/free/*` 7개뿐이다. 응답에 비용이 0보다 크면 오류로 끝낸다. 실행당 무료 호출 상한은 `min(40, 12 + 개수×3)`이고, 하루 한도(200회)는 Monid가 막는다.
+- **지표는 에이전트가 쓰지 않는다.** `record_reference`는 이번 실행에서 도구로 본 URL만 받고, 제목·지표·관찰 시각·출처는 서버가 관찰값을 붙인다. 없는 값은 `null`("알 수 없음").
+- 정책에 `browse` 등급을 추가했다. 에이전트 정의마다 `allowedTiers`를 둔다(디렉터 read·propose, 스카우트 browse·propose). write·paid·external은 어떤 정의로도 자동 허용되지 않는다.
+- 잡은 `waiting_user`로 멈추지 않는다. 받은편지함에서 보관(아이디어에 연결 / 새 아이디어로)·버리기를 하는 것이 검토 단계다. 버린 URL은 `url unique`라 다시 제안되지 않는다.
+- 새 아이디어로 보관할 때 분석은 신호·욕구 가설·오리지널리티 초안으로만 채우고, 수요·지불 증거는 비운다(조회수는 지불 증거가 아님).
+- Instagram은 무료 범위가 계정 단위 릴스뿐이라 폼에서 계정 이름을 받는다. 단일 릴스 링크는 "직접 확인 필요"로 남긴다.
+- `runProcess`의 실패 오류에 stdout/stderr를 붙였다(Monid CLI는 오류를 stdout JSON으로 낸다). 기존 호출부는 영향 없음.
+
+### 실측 (2026-12-20, macOS, 구독 + Monid 무료)
+- 주제 "새벽 산책 브이로그", YouTube·TikTok, 3개 → 성공 70초. 모델 claude-opus-5-5, 입력 합계 55,015 토큰(10턴), 출력 3,360, 환산 $0.22(구독 한도 차감, 청구 아님). Monid 무료 호출 6회, 비용 $0.
+- 3개 모두 지표가 관찰값으로 붙었고, YouTube 2개는 대본을 읽고 첫 문장(훅)과 구성을 근거로 분석했다. TikTok 대본은 없는 영상이라 404 → 에이전트가 "대본 없음"이라 밝히고 제목·지표로 분석.
+- SDK가 `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 경고를 낸다(allowedTools의 도구는 canUseTool을 거치지 않음). 정책은 PreToolUse 훅이 적용하므로 영향 없음. M4a부터 같은 구조.
+
+### 검증 (2026-12-20, macOS)
+| 명령 | 결과 |
+|---|---|
+| 서버 `scout.test.ts` | 정책(browse 등급), URL 정규화, 미관찰 지표 null, CLI 오류·유료 감지, 잡→기록·막힘·중복 제외, 본 적 없는 URL·개수 초과·고르지 않은 플랫폼 거부, 연결·새 아이디어(지불 증거 비움)·버리기, 입력 검증·동시 실행 409·출처 장애 실패 |
+| e2e `m4b.spec` (1440) | 실행 → 카드(관찰 지표, 알 수 없음, 추정 분석) → axe 0 → 아이디어에 연결 → 근거 탭에 출처 |
+| `pnpm test` | 화면 154, 서버 95 |
+| e2e 전체 | 144 passed / 22 skipped |
+| lint / typecheck | 0 / 0 |
+
+### 열린 항목
+- Windows에서 `monid`는 `.cmd` 셈이라 `shell: false`로는 실행되지 않을 수 있다. Windows에서 쓸 때 `MONID_PATH`로 `node <…>/@monid-ai/cli/dist/index.js`를 지정하는 방식을 확인해야 한다.
+- 레퍼런스 탭의 스크린샷 기준선은 만들지 않았다(관찰 시각이 실행마다 달라짐). 화면은 눈으로 확인했다.

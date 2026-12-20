@@ -35,7 +35,8 @@ export function runProcess(
       child.on('close', (code) => {
          if (opts.signal.aborted) return reject(new DOMException('aborted', 'AbortError'));
          if (code === 0) resolve({ code, stdout, stderr });
-         else reject(new Error(`${file.split(/[\\/]/).pop()} exited with code ${code}: ${stderr.trim().split(/\r?\n/).slice(-1)[0] ?? ''}`));
+         // stdout/stderr ride along so callers whose tools report errors as JSON on stdout can read them
+         else reject(Object.assign(new Error(`${file.split(/[\\/]/).pop()} exited with code ${code}: ${stderr.trim().split(/\r?\n/).slice(-1)[0] ?? ''}`), { code, stdout, stderr }));
       });
    });
 }

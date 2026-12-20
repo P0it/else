@@ -32,7 +32,12 @@ import { registerReviewRoutes } from './routes/review';
 import { agentDirectorHandler } from './jobs/handlers/agent-director';
 import { createAgentRepo } from './agent/repo';
 import { createSdkRunner } from './agent/runtime';
-import { fakeDirectorRunner } from './agent/fake-runner';
+import { fakeAgentRunner } from './agent/fake-runner';
+import { agentScoutHandler } from './jobs/handlers/agent-scout';
+import { createScoutRepo } from './scout/repo';
+import { registerScoutRoutes } from './routes/scout';
+import { createMonidClient, type SocialClient } from './social/monid';
+import { fakeSocialClient } from './social/fake';
 import type { AgentRunner } from './agent/types';
 import { registerAgentRoutes } from './routes/agent';
 
@@ -49,12 +54,14 @@ export type AppOptions = {
    ttsEngine?: TtsEngine | null;
    /** Agent loop runner. Default: Claude Agent SDK on the subscription; ELSE_AGENT_FAKE=1 selects the deterministic demo runner. */
    agentRunner?: AgentRunner;
+   /** Public social data (Monid free tier). Default: the Monid CLI; ELSE_AGENT_FAKE=1 selects demo data. */
+   socialClient?: SocialClient;
 };
 
 const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
 export const WHISPER_MODEL_FILE = 'ggml-small.bin';
 
-export const VERSION = '0.9.0-m3d';
+export const VERSION = '0.10.0-m4b';
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1024 * 1024 });
@@ -95,7 +102,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    const review = createReviewRepo(db);
    const creative = createCreativeRepo(db);
    const agents = createAgentRepo(db);
-   const runner = opts.agentRunner ?? (env.ELSE_AGENT_FAKE === '1' ? fakeDirectorRunner : createSdkRunner(env));
+   const scout = createScoutRepo(db);
+   const runner = opts.agentRunner ?? (env.ELSE_AGENT_FAKE === '1' ? fakeAgentRunner : createSdkRunner(env));
+   const social = opts.socialClient ?? (env.ELSE_AGENT_FAKE === '1' ? fakeSocialClient : createMonidClient(env));
    const queue = createJobQueue(
       db,
       {
@@ -118,6 +127,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
             ffmpegVersion: async () => (await ctx.tools()).ffmpeg.version,
          }),
          'agent.director': agentDirectorHandler({ creative, agents, runner }),
+         'agent.scout': agentScoutHandler({ scout, agents, runner, client: social }),
       },
       { onCancelWaiting: (jobId) => agents.rejectPendingForJob(jobId, 'owner') }
    );
@@ -142,5 +152,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerEditRoutes(app, ctx, creative, edits, assets, queue, whisperModel, { engine, voices });
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
    registerAgentRoutes(app, { db, creative, agents, queue });
+   registerScoutRoutes(app, { db, creative, scout, queue });
    return app;
 }

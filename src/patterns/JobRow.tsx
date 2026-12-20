@@ -23,6 +23,7 @@ export const JOB_TYPE_LABELS: Record<string, string> = {
    'voice.tts': '음성 합성',
    'review.export': '승인본 내보내기',
    'agent.director': 'AI 디렉터 초안',
+   'agent.scout': '레퍼런스 스카우트',
 };
 
 export function jobStatusChip(status: JobStatus) {

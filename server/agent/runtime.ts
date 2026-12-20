@@ -33,7 +33,7 @@ export function createSdkRunner(sourceEnv: NodeJS.ProcessEnv = process.env): Age
 
       const policyHook: HookCallback = async (input) => {
          const name = (input as PreToolUseHookInput).tool_name;
-         const decision = decideToolCall(name, tiers);
+         const decision = decideToolCall(name, tiers, agent.allowedTiers);
          if (decision.allow) return {};
          log('warn', `도구 거부: ${decision.reason}`);
          return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: decision.reason } };

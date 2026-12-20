@@ -26,3 +26,41 @@ export const fakeDirectorRunner: AgentRunner = async ({ tools, log, signal }) =>
    });
    return { model: 'fake', authSource: 'none', costUsd: 0, usage: null, turns: 4, finalText: 'ok' };
 };
+
+/** Scout stand-in: searches each chosen platform, reads one transcript, records new videos, flags a direct link it cannot read. */
+export const fakeScoutRunner: AgentRunner = async ({ tools, log, signal, prompt }) => {
+   const call = async (name: string, args: Record<string, unknown> = {}) => {
+      if (signal.aborted) throw new Error('aborted');
+      const t = tools.find((x) => x.name === name);
+      if (!t) throw new Error(`tool missing: ${name}`);
+      return t.handler(args);
+   };
+   log('info', '에이전트 시작 — 모델 fake (테스트용), 인증 구독');
+   const count = Number(/기록할 개수: (\d+)/.exec(prompt)?.[1] ?? 1);
+   const platforms = (/플랫폼: (.+)/.exec(prompt)?.[1] ?? '').split(', ');
+   const candidates: string[] = [];
+   for (const platform of platforms.filter((p) => p === 'youtube' || p === 'tiktok')) {
+      const r = JSON.parse(await call('search_videos', { platform, query: '데모' })) as { videos: { url: string; known?: boolean }[] };
+      candidates.push(...r.videos.filter((v) => !v.known).map((v) => v.url));
+   }
+   if (candidates[0]) await call('read_transcript', { url: candidates[0] });
+   const lanes = ['trend', 'original', 'experimental'] as const;
+   for (const [i, url] of candidates.slice(0, count).entries()) {
+      await call('record_reference', {
+         url,
+         lane: lanes[i % 3],
+         analysis: { signal: '[데모] 신호', audienceHypothesis: '[데모] 가설', creativeNotes: '[데모] 첫 3초 질문', originalityAngle: '[데모] 다른 시선' },
+      });
+   }
+   for (const link of prompt.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2))) {
+      try {
+         await call('video_details', { url: link });
+      } catch (e) {
+         await call('flag_blocked', { url: link, reason: (e as Error).message });
+      }
+   }
+   return { model: 'fake', authSource: 'none', costUsd: 0, usage: null, turns: 6, finalText: 'ok' };
+};
+
+/** Picks the stand-in by agent name, so one fake serves the whole app. */
+export const fakeAgentRunner: AgentRunner = (req) => (req.agent.name === 'scout' ? fakeScoutRunner(req) : fakeDirectorRunner(req));
