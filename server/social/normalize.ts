@@ -9,6 +9,8 @@ export type ObservedVideo = {
    platform: Platform;
    title: string;
    creator: string;
+   /** What the creator tools take: YouTube channel id (or handle), TikTok/Instagram handle. */
+   creatorId: string;
    publishedAt: string | null;
    durationSec: number | null;
    thumbnailUrl: string | null;
@@ -49,6 +51,7 @@ export function toObservedVideo(raw: RawVideo, platform: Platform): ObservedVide
    const norm = normalizeVideoUrl(str(raw.url));
    if (!norm || norm.platform !== platform) return null;
    const creator = platform === 'youtube' ? str(raw.channel?.name) || str(raw.channel?.handle) : str(raw.author?.handle) || str(raw.author?.displayName);
+   const creatorId = platform === 'youtube' ? str(raw.channel?.id) || str(raw.channel?.handle) : str(raw.author?.handle);
    const text = str(raw.title) || str(raw.text);
    const metrics: Metric[] = [
       { label: '조회수', value: num(raw.views), unit: '회' },
@@ -61,6 +64,7 @@ export function toObservedVideo(raw: RawVideo, platform: Platform): ObservedVide
       platform,
       title: text.replace(/\s+/g, ' ').trim().slice(0, 300),
       creator: creator.slice(0, 120),
+      creatorId: creatorId.slice(0, 120),
       publishedAt: str(raw.postedAt) || null,
       durationSec: num(raw.durationSeconds),
       thumbnailUrl: str(raw.thumbnailUrl) || null,
@@ -76,5 +80,31 @@ export function videosFromOutput(output: unknown, platform: Platform): ObservedV
    return list.flatMap((v) => {
       const x = v && typeof v === 'object' ? toObservedVideo(v as RawVideo, platform) : null;
       return x ? [x] : [];
+   });
+}
+
+export type ObservedComment = { text: string; likes: number | null; postedAt: string | null };
+
+/** Top-level comments as observed (text trimmed, likes null when not shown). */
+export function commentsFromOutput(output: unknown, max = 20): ObservedComment[] {
+   const list = output && typeof output === 'object' && Array.isArray((output as { comments?: unknown }).comments) ? (output as { comments: unknown[] }).comments : [];
+   return list.slice(0, max).flatMap((c) => {
+      if (!c || typeof c !== 'object') return [];
+      const r = c as Record<string, unknown>;
+      const text = str(r.text).replace(/\s+/g, ' ').trim();
+      return text ? [{ text: text.slice(0, 300), likes: num(r.likes), postedAt: str(r.postedAt) || null }] : [];
+   });
+}
+
+export type ObservedPost = { url: string; title: string; subreddit: string; score: number | null; comments: number | null; postedAt: string | null; text: string };
+
+export function redditPostsFromOutput(output: unknown): ObservedPost[] {
+   const list = output && typeof output === 'object' && Array.isArray((output as { posts?: unknown }).posts) ? (output as { posts: unknown[] }).posts : [];
+   return list.flatMap((p) => {
+      if (!p || typeof p !== 'object') return [];
+      const r = p as Record<string, unknown>;
+      const url = str(r.url);
+      if (!/^https:\/\/(www\.)?reddit\.com\//.test(url)) return [];
+      return [{ url, title: str(r.title).slice(0, 300), subreddit: str(r.subreddit).slice(0, 80), score: num(r.likes), comments: num(r.comments), postedAt: str(r.postedAt) || null, text: str(r.text).replace(/\s+/g, ' ').trim().slice(0, 400) }];
    });
 }

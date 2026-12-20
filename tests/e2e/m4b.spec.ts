@@ -22,6 +22,8 @@ test('run the scout, link a found video to an idea, and see it as that idea’s 
    await expect(card.getByText('37,602회')).toBeVisible();
    await expect(card.getByText('알 수 없음')).toBeVisible(); // comments were not observed
    await expect(card.getByText('분석 (추정)')).toBeVisible();
+   await expect(card.getByText('[데모] 저도 새벽에 걸으면 생각이 정리돼요')).toBeVisible();
+   await expect(card.getByText('좋아요 59')).toBeVisible();
    await expect(page.getByText(/마지막 실행 — 기록 3개/)).toBeVisible();
 
    const axe = await new AxeBuilder({ page }).include('main').analyze();

@@ -43,7 +43,12 @@ export const fakeScoutRunner: AgentRunner = async ({ tools, log, signal, prompt 
       const r = JSON.parse(await call('search_videos', { platform, query: '데모' })) as { videos: { url: string; known?: boolean }[] };
       candidates.push(...r.videos.filter((v) => !v.known).map((v) => v.url));
    }
-   if (candidates[0]) await call('read_transcript', { url: candidates[0] });
+   if (candidates[0]) {
+      await call('read_transcript', { url: candidates[0] });
+      await call('read_comments', { url: candidates[0] });
+      await call('creator_videos', { platform: 'youtube', creatorId: 'UCdemo' }).catch(() => undefined);
+   }
+   if (candidates.length) await call('reddit_search', { query: '데모', sort: 'top' });
    const lanes = ['trend', 'original', 'experimental'] as const;
    for (const [i, url] of candidates.slice(0, count).entries()) {
       await call('record_reference', {

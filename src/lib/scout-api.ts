@@ -22,6 +22,8 @@ export type ScoutReference = {
    lane: IdeaLane | null;
    analysis: ScoutAnalysis;
    transcriptExcerpt: string | null;
+   /** Top comments the scout read (observed); null = not read. */
+   comments: { text: string; likes: number | null; postedAt: string | null }[] | null;
    status: ScoutStatus;
    blockedReason: string | null;
    ideaId: string | null;

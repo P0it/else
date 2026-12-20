@@ -8,7 +8,7 @@ import { fakeAgentRunner } from '../../server/agent/fake-runner';
 import { decideToolCall, qualified, type RiskTier } from '../../server/agent/policy';
 import { interpretCliResult, SocialError, type SocialClient } from '../../server/social/monid';
 import { fakeSocialClient } from '../../server/social/fake';
-import { normalizeVideoUrl, videosFromOutput } from '../../server/social/normalize';
+import { commentsFromOutput, normalizeVideoUrl, redditPostsFromOutput, videosFromOutput } from '../../server/social/normalize';
 import type { AgentRunner } from '../../server/agent/types';
 import { HOST, ORIGIN, tempWorkspace } from './helpers';
 
@@ -75,6 +75,20 @@ describe('url normalization and Monid output', () => {
       expect(v.metrics.find((m) => m.label === '댓글')?.value).toBeNull();
       expect(v.metrics.find((m) => m.label === '조회수')).toEqual({ label: '조회수', value: 5, unit: '회' });
    });
+   it('reads comments (unknown likes stay null) and Reddit posts, and exposes the creator id the creator tools take', () => {
+      const c = commentsFromOutput({ comments: [{ text: '  좋아요\n정말 ', likes: 3 }, { text: '', likes: 1 }, { text: 'x', likes: 'n/a' }] });
+      expect(c).toEqual([
+         { text: '좋아요 정말', likes: 3, postedAt: null },
+         { text: 'x', likes: null, postedAt: null },
+      ]);
+      const posts = redditPostsFromOutput({ posts: [{ url: 'https://www.reddit.com/r/a/comments/1/x/', title: 't', subreddit: 'a', likes: 5, comments: null }, { url: 'https://evil.example/x', title: 'no' }] });
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toMatchObject({ subreddit: 'a', score: 5, comments: null });
+      const [yt] = videosFromOutput({ videos: [{ url: 'https://www.youtube.com/watch?v=w5ERmmI17kg', channel: { id: 'UCx', handle: 'h' } }] }, 'youtube');
+      expect(yt.creatorId).toBe('UCx');
+      const [tt] = videosFromOutput({ videos: [{ url: 'https://www.tiktok.com/@abc/video/1', author: { handle: 'abc' } }] }, 'tiktok');
+      expect(tt.creatorId).toBe('abc');
+   });
    it('turns CLI errors and paid runs into readable failures', () => {
       const ok = JSON.stringify({ runId: 'r', status: 'COMPLETED', providerResponse: { httpStatus: 200 }, cost: { value: 0 }, output: { videos: [] } });
       expect(interpretCliResult('/free/youtube/search', ok, true).output).toEqual({ videos: [] });
@@ -99,6 +113,11 @@ describe('scout job and inbox', () => {
       expect(yt.metrics.find((m: { label: string }) => m.label === '조회수')).toEqual({ label: '조회수', value: 37602, unit: '회' });
       expect(yt.provenance).toBe('monid:sft/free/youtube/search');
       expect(yt.transcriptExcerpt).toContain('[데모]');
+      expect(yt.comments).toEqual([
+         { text: '[데모] 저도 새벽에 걸으면 생각이 정리돼요', likes: 59, postedAt: '2026-11-20T00:00:00.000Z' },
+         { text: '[데모] 어디인지 알려주세요', likes: null, postedAt: null },
+      ]);
+      expect(refs.find((r: { platform: string }) => r.platform === 'tiktok').comments).toBeNull();
       expect(yt.analysis.signal).toBe('[데모] 신호');
       const tt = refs.find((r: { platform: string }) => r.platform === 'tiktok');
       expect(tt.url).toBe('https://www.tiktok.com/@demo_user/video/7712820906669690119');

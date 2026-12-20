@@ -133,7 +133,7 @@ function RunForm({ busy }: { busy: boolean }) {
                <Textarea id="scout-links" value={links} onChange={(e) => setLinks(e.target.value)} rows={2} />
             </div>
          </div>
-         <p className="text-meta text-text-muted">Monid 무료 등급으로 공개 데이터만 읽습니다(하루 200회, 실행당 최대 40회). 지표는 관찰값만 기록하고, 분석은 추정입니다.</p>
+         <p className="text-meta text-text-muted">Monid 무료 등급으로 공개 데이터만 읽습니다(검색·대본·댓글·크리에이터 영상·Reddit, 하루 200회, 실행당 최대 50회). 지표는 관찰값만 기록하고, 분석은 추정입니다.</p>
          {start.isError && <p className="text-meta text-danger">{errorText(start.error)}</p>}
       </form>
    );
@@ -314,6 +314,19 @@ function ReferenceCard({ r, ideas, onNewIdea }: { r: ScoutReference; ideas: Idea
                      </div>
                   ))}
                </dl>
+            </div>
+         )}
+         {r.comments && r.comments.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+               <p className="text-meta font-medium text-text-secondary">상위 댓글 (관찰)</p>
+               <ul className="flex flex-col gap-1">
+                  {r.comments.map((c, i) => (
+                     <li key={i} className="text-body flex gap-2 text-text-secondary">
+                        <span className="text-meta text-mono shrink-0 text-text-muted">{c.likes === null ? '좋아요 ?' : `좋아요 ${c.likes.toLocaleString('en-US')}`}</span>
+                        <span className="min-w-0 break-words">{c.text}</span>
+                     </li>
+                  ))}
+               </ul>
             </div>
          )}
          {r.transcriptExcerpt && (

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db';
-import type { Metric, ObservedVideo, Platform } from '../social/normalize';
+import type { Metric, ObservedComment, ObservedVideo, Platform } from '../social/normalize';
 
 const now = () => new Date().toISOString();
 
@@ -26,6 +26,7 @@ type Row = {
    lane: ScoutLane | null;
    analysis: string;
    transcript_excerpt: string | null;
+   comments: string | null;
    status: ScoutStatus;
    blocked_reason: string | null;
    idea_id: string | null;
@@ -50,6 +51,7 @@ const dto = (r: Row) => ({
    lane: r.lane,
    analysis: JSON.parse(r.analysis) as Partial<ScoutAnalysis>,
    transcriptExcerpt: r.transcript_excerpt,
+   comments: r.comments ? (JSON.parse(r.comments) as ObservedComment[]) : null,
    status: r.status,
    blockedReason: r.blocked_reason,
    ideaId: r.idea_id,
@@ -84,13 +86,14 @@ export function createScoutRepo(db: Db) {
          lane: ScoutLane;
          analysis: ScoutAnalysis;
          transcriptExcerpt: string | null;
+         comments: ObservedComment[] | null;
       }) {
          const id = randomUUID();
          const v = input.video;
          const changes = db
             .prepare(
-               `insert into scout_references(id, run_id, job_id, topic, url, platform, title, creator, published_at, duration_sec, thumbnail_url, observed_at, provenance, metrics, lane, analysis, transcript_excerpt, status, created_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?) on conflict(url) do nothing`
+               `insert into scout_references(id, run_id, job_id, topic, url, platform, title, creator, published_at, duration_sec, thumbnail_url, observed_at, provenance, metrics, lane, analysis, transcript_excerpt, comments, status, created_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?) on conflict(url) do nothing`
             )
             .run(
                id,
@@ -110,6 +113,7 @@ export function createScoutRepo(db: Db) {
                input.lane,
                JSON.stringify(input.analysis),
                input.transcriptExcerpt,
+               input.comments ? JSON.stringify(input.comments) : null,
                now()
             ).changes;
          return changes ? get(id)! : null;
