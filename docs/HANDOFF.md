@@ -1,13 +1,13 @@
 # 다른 PC(Mac)에서 이어서 작업하기
 
-마지막 작업: 2026-12-18. 상세 근거와 결정은 `DECISIONS.md`, 원래 요구사항은 `else-handoff-v03/`.
+마지막 작업: 2026-12-21. 상세 근거와 결정은 `DECISIONS.md`, 원래 요구사항은 `else-handoff-v03/`.
 
 ## 현재 상태
-- M0 ~ M2d, M3a(편집 버전·FFmpeg 렌더), M3b(리뷰·승인·내보내기), M3c(자막·음량), M3d(내레이션·AI 음성·배경음악)까지 모두 `main`에 병합됨(2026-12-18). 단계별 근거와 결정은 `DECISIONS.md`.
+- M0 ~ M2d, M3a(편집 버전·FFmpeg 렌더), M3b(리뷰·승인·내보내기), M3c(자막·음량), M3d(내레이션·AI 음성·배경음악), M3e(편집 미리보기·컷 제안), M4a, M4b(스카우트·무료 근거 도구·데일리 레이더)까지 모두 `main`에 병합됨(2026-12-21). 병합된 브랜치는 로컬·원격 모두 지웠다. 단계별 근거와 결정은 `DECISIONS.md`.
 - 지금 앱으로 할 수 있는 흐름: 아이디어 → 프로젝트(브리프·스크립트·샷) → 생성물 핸드오프·가져오기 → 편집(클립 자르기·순서, 자막, 내레이션·음악) → 렌더(16:9/9:16, 자막 입히기, -14 LUFS) → 리뷰(메모·A/B 비교·승인 체크리스트) → 내보내기(MP4 + SRT + manifest.json).
 - git에 없는 것: `workspace/`(DB, 썸네일, 렌더, 내보내기, 합성 음성), 음성 인식 모델. 다른 PC에서는 아래대로 다시 준비한다.
-- M4a(에이전트 디렉터 초안): 브랜치 `m4a-agent`(M3d + `mac-port` 위로 rebase). Claude Agent SDK를 구독으로 실행하고, 제안→검토→반영 흐름이다. 실제 사용 전에 `claude auth login`이 필요하다. 상세는 `DECISIONS.md` M4a.
-- M4b(레퍼런스 스카우트): 브랜치 `m4b-scout`에 구현됨(2026-12-20, main 병합 전). Radar ▸ 레퍼런스 탭에서 주제를 넣으면 에이전트가 Monid 무료 등급(YouTube·TikTok 검색·대본, Instagram 계정 릴스)으로 영상을 찾아 받은편지함에 쌓고, 소유자가 아이디어에 연결·새 아이디어로·버리기를 고른다. 상세는 `DECISIONS.md` M4b.
+- M4a(에이전트 디렉터 초안): Claude Agent SDK를 구독으로 실행하고, 제안→검토→반영 흐름이다. 실제 사용 전에 `claude auth login`이 필요하다. 상세는 `DECISIONS.md` M4a.
+- M4b(레퍼런스 스카우트): 구현·병합됨(2026-12-20~21). 데일리 레이더(관심 키워드·Instagram 계정을 하루 한 번 무료로 가져오기)도 같은 Radar 화면에 있다. Radar ▸ 레퍼런스 탭에서 주제를 넣으면 에이전트가 Monid 무료 등급(YouTube·TikTok 검색·대본, Instagram 계정 릴스)으로 영상을 찾아 받은편지함에 쌓고, 소유자가 아이디어에 연결·새 아이디어로·버리기를 고른다. 상세는 `DECISIONS.md` M4b.
   - 필요한 것: Monid CLI(`npm install -g @monid-ai/cli`)와 키 등록(`monid keys add -k '<키>' -l main`), `claude auth login`.
   - 남의 영상에 더빙을 입혀 재업로드하는 자동화는 하지 않기로 했다(저작권, YouTube 재사용 콘텐츠 수익화 제외, 채널 경고 위험). 대신 쓸 경로는 내 영상의 다국어 더빙(PRD P1), 허락됐거나 CC 라이선스인 원본, 레퍼런스를 내 버전으로 다시 만들기다.
 
@@ -48,12 +48,13 @@ pnpm test:e2e       # Playwright, 격리 포트 5183/5184 + 임시 작업 폴더
 - 화면(unit) 140 passed, 서버 73 passed / 1 skipped, lint 0, typecheck 0, e2e 139 passed / 17 skipped. darwin 스크린샷 세트(29장 × 2 해상도)가 win32와 같은 이름으로 모두 통과.
 - Homebrew 기본 `ffmpeg`에는 libass·whisper가 없다. `brew tap homebrew-ffmpeg/ffmpeg && brew install homebrew-ffmpeg/ffmpeg/ffmpeg --with-whisper.cpp`(소스 빌드, 약 10분)로 `subtitles`·`whisper`·`loudnorm`·`sidechaincompress`가 모두 생긴다.
 - 음성 인식 모델 `workspace/models/ggml-small.bin`(SHA-256 확인)과 `say` 한국어 음성(Yuna 등)이 있어 서버 테스트가 건너뛰는 것 없이 모두 돈다.
+- 이 Mac의 `workspace/else.db`는 버린 옛 M3 브랜치가 11-29에 만든 것이라 마이그레이션 005에서 막혔다(시험 프로젝트 1개뿐). `workspace/backups/old-mac-m3-2026-11-29/`로 옮기고 새로 시작했다. 같은 일이 생기면 서버가 이제 이 방법을 안내한다.
 - M3e(편집 미리보기, 대본 미리보기·컷 제안)는 Mac에서 만들었다. Windows에서는 아직 실행해 보지 않았다.
 
 ## 다음 할 일 (우선순위 순)
 1. **M4 — 실제 영상 2편 만들기 (PRD 마일스톤)**: 소유자가 직접 앱으로 두 편을 만들며 품질·걸린 시간·비용을 기록하고, 불편한 점을 고친다. P1로 넘어가기 전 관문.
    - 실제 사람 목소리(한국어) 영상으로 음성 인식·컷 제안 품질 확인. 지금까지는 합성 음성과 시험 톤으로만 확인했다.
-2. **M4b(레퍼런스 스카우트)**: 소유자가 실제로 몇 번 써 보고 확인하면 `m4b-scout`를 main에 병합. Windows에서는 `MONID_PATH` 확인 필요(`DECISIONS.md` M4b 열린 항목).
+2. **M4b 실사용 확인**: 스카우트·데일리 레이더를 며칠 써 보고 불편한 점을 고친다. Windows에서는 `MONID_PATH` 확인 필요(`DECISIONS.md` M4b 열린 항목).
 3. **선택**
    - 외부 AI 음성 API 직접 연결: 서비스(ElevenLabs, Typecast, 클로바더빙 등)를 고르고 키 보관·비용 확인 절차를 정한 뒤 어댑터로 추가. 지금은 수동 핸드오프로 쓴다.
    - 덕킹 강도 조절 UI(지금은 고정값).

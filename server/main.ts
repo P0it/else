@@ -1,5 +1,6 @@
 import { buildApp } from './app';
 import { loadConfig } from './config';
+import { MigrationError } from './db';
 
 const config = loadConfig();
 const app = await buildApp({
@@ -7,6 +8,11 @@ const app = await buildApp({
    allowedOrigins: config.allowedOrigins,
    approvedRoots: config.defaultRoots,
    logger: true,
+}).catch((err: unknown) => {
+   if (!(err instanceof MigrationError)) throw err;
+   // Plain message instead of a stack trace: the owner has to act on it, not debug it.
+   console.error(`\n${err.message}\n`);
+   process.exit(1);
 });
 
 const shutdown = async () => {

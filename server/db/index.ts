@@ -51,11 +51,42 @@ export function migrate(db: Db, opts: MigrateOptions): { applied: string[]; back
    const record = db.prepare('insert into schema_migrations(name, applied_at) values (?, ?)');
    for (const [name, file] of pending) {
       const sql = readFileSync(file, 'utf8');
-      db.transaction(() => {
-         db.exec(sql);
-         record.run(name, new Date().toISOString());
-      })();
+      try {
+         db.transaction(() => {
+            db.exec(sql);
+            record.run(name, new Date().toISOString());
+         })();
+      } catch (err) {
+         throw new MigrationError(name, opts.dbFile, opts.backupDir, applied, err);
+      }
       applied.push(name);
    }
    return { applied, backup };
+}
+
+/**
+ * A migration that does not fit the existing database, typically one made by an older or abandoned branch
+ * (2026-12-20: a Mac DB from the dropped M3 branch already had renders.approved_at). The failing file was rolled back;
+ * the message says which DB, which file, and the safe way out (move the DB aside, never delete it).
+ */
+export class MigrationError extends Error {
+   constructor(
+      readonly migration: string,
+      readonly dbFile: string,
+      backupDir: string,
+      readonly appliedBefore: string[],
+      cause: unknown,
+   ) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      super(
+         [
+            `데이터베이스 마이그레이션 ${migration} 을(를) 적용하지 못했습니다: ${reason}`,
+            `데이터베이스: ${dbFile}`,
+            '이 파일은 지금 코드와 다른 버전(예: 병합하지 않은 브랜치)에서 만들어졌을 수 있습니다. 실패한 마이그레이션은 되돌렸습니다.',
+            `계속하려면 서버를 끈 뒤 ${path.basename(dbFile)}, ${path.basename(dbFile)}-wal, ${path.basename(dbFile)}-shm 을 ${backupDir} 안의 새 폴더로 옮기고 다시 켜세요. 새 데이터베이스가 만들어지고, 옮긴 파일은 그대로 남습니다.`,
+         ].join('\n'),
+         { cause },
+      );
+      this.name = 'MigrationError';
+   }
 }

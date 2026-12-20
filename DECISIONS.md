@@ -774,3 +774,8 @@ M1b e2e: 화면 7종 스크린샷(다크, 오늘·스토리보드·라이브러�
 - 영상은 "받은편지함에 담기"로 레퍼런스 받은편지함에 관찰값 그대로 넣는다(분석 없음, provenance `daily:…`). X 글은 영상이 아니어서 담지 않고 링크로만 연다.
 - 실측(키워드 "철학", 계정 natgeo): 35초, 무료 호출 4회, 18개(TikTok 4, X 10, Instagram 4, YouTube 0). YouTube는 무료 검색 결과에 최근 일주일 안 게시물이 없어 0개였다. 이 근사의 한계다.
 - 검증: 서버 101, 화면 154, e2e 145 passed / 23 skipped, lint·typecheck 0.
+
+## 정리 (2026-12-21, 브랜치 `chore-housekeeping`)
+- **줄바꿈 LF 고정**: `.gitattributes`에 `* text=auto eol=lf`(이미 `.prettierrc`가 `endOfLine: lf`). Windows에서 저장한 CRLF 파일이 Mac에서 전체 변경으로 보였다(M3e의 `src/lib/api.ts`: 실제 10줄, diff 589줄). 32개 파일을 내용 변경 없이 한 번 정규화했다. Windows에서는 pull 뒤 작업 트리도 LF로 받는다.
+- **마이그레이션 실패 안내**: 다른 버전(버린 브랜치)이 만든 DB와 충돌하면 서버가 스택 대신 `MigrationError` 메시지를 낸다. 어떤 마이그레이션·DB 파일인지, 실패한 파일은 되돌렸다는 것, DB를 지우지 말고 `backups/` 안 새 폴더로 옮기라는 것. 자동으로 옮기거나 초기화하지 않는다(소유자 데이터일 수 있음).
+- 병합된 브랜치 정리: 로컬 `m3e-preview`·`m4a-agent`·`m4b-*`, 원격 `m2a`~`m2d`·`m3e-preview`·`m4a-agent`를 지웠다(모두 `main`에 포함된 것 확인 후).
