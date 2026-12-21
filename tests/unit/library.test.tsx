@@ -45,7 +45,7 @@ it('import dialog browses approved roots and imports the selected files', async 
       'POST /api/assets/import': () => ({ status: 201, body: { jobId: 'j1', accepted: 2, rejected: [] } }),
    });
    renderScreen(<LibraryPage />);
-   fireEvent.click((await screen.findAllByRole('button', { name: '가져오기' }))[0]);
+   fireEvent.click((await screen.findAllByRole('button', { name: '폴더에서 가져오기' }))[0]);
    const dialog = await screen.findByRole('dialog', { name: '가져오기' });
    fireEvent.click(await within(dialog).findByRole('button', { name: ROOT }));
    fireEvent.click(await within(dialog).findByRole('button', { name: '이 폴더의 미디어 모두 선택' }));

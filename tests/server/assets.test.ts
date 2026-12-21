@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -124,5 +124,55 @@ describe('asset import', () => {
       await app.close();
       app = await buildApp({ workspace: path.join(ws.dir, 'ws'), allowedOrigins: [ORIGIN], approvedRoots: [root] });
       expect(await assets()).toHaveLength(1);
+   });
+});
+
+describe('asset upload (dropped files)', () => {
+   const upload = (name: string, body: Buffer, extra: Record<string, string> = {}) =>
+      app.inject({ method: 'POST', url: '/api/assets/upload', headers: { ...headers, 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name), ...extra }, payload: body });
+
+   it('copies the bytes into workspace/uploads under the original name and imports them', async () => {
+      const bytes = readFileSync('public/demo-media/clip-rain-city.mp4');
+      const r = await upload('내 영상 1.mp4', bytes);
+      expect(r.statusCode, r.body).toBe(201);
+      const job = await waitJob(r.json().jobId);
+      expect(job.status).toBe('succeeded');
+      expect(job.output.assetIds).toHaveLength(1);
+      const [a] = await assets();
+      expect(a).toMatchObject({ id: job.output.assetIds[0], name: '내 영상 1.mp4', kind: 'video', status: 'ok' });
+      expect(a.path.startsWith(path.join(ws.dir, 'ws', 'uploads'))).toBe(true);
+      expect(sha(a.path)).toBe(createHash('sha256').update(bytes).digest('hex'));
+      expect(existsSync(`${a.path}.partial`)).toBe(false);
+      // served like any other original
+      const media = await app.inject({ method: 'GET', url: `/api/assets/${a.id}/media`, headers });
+      expect(media.statusCode).toBe(200);
+   });
+
+   it('answers with the existing asset for the same bytes and keeps no second copy', async () => {
+      await importPaths([path.join(root, 'trip', 'clip.mp4')]);
+      const [existing] = await assets();
+      const r = await upload('again.mp4', readFileSync(path.join(root, 'trip', 'clip.mp4')));
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toEqual({ duplicate: true, assetId: existing.id });
+      const uploads = path.join(ws.dir, 'ws', 'uploads');
+      expect(readdirSync(uploads)).toEqual([]);
+   });
+
+   it('rejects non-media names, path tricks and empty bodies without leaving files', async () => {
+      expect((await upload('notes.txt', Buffer.from('x'))).json().code).toBe('NOT_MEDIA');
+      expect((await upload('', Buffer.from('x'))).json().code).toBe('BAD_NAME');
+      expect((await upload('clip.mp4', Buffer.alloc(0))).statusCode).toBe(400);
+      const r = await upload('../../escape.mp4', readFileSync('public/demo-media/clip-rain-city.mp4'));
+      expect(r.statusCode).toBe(201);
+      await waitJob(r.json().jobId);
+      const [a] = await assets();
+      expect(path.dirname(path.dirname(a.path))).toBe(path.join(ws.dir, 'ws', 'uploads'));
+      expect(a.name).toBe('escape.mp4');
+      expect(readdirSync(path.join(ws.dir, 'ws', 'uploads'))).toHaveLength(1);
+   });
+
+   it('needs the local origin like every other write', async () => {
+      const r = await app.inject({ method: 'POST', url: '/api/assets/upload', headers: { host: HOST, 'content-type': 'application/octet-stream', 'x-file-name': 'a.mp4' }, payload: Buffer.from('x') });
+      expect(r.statusCode).toBe(403);
    });
 });

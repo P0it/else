@@ -302,9 +302,11 @@ export function createCreativeRepo(db: Db) {
       createProject(input: { title: string; mode: 'idea' | 'raw'; ideaId?: string; brief?: Brief; format?: string; language?: string; coverAssetId?: string | null }) {
          const id = randomUUID();
          const t = now();
+         // Footage-first projects start in the edit stage: the brief is optional there (owner feedback 2026-12-22).
+         const raw = input.mode === 'raw';
          db.prepare(
-            `insert into projects(id, title, mode, format, language, brief, idea_id, cover_asset_id, next_step, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-         ).run(id, input.title, input.mode, input.format ?? '', input.language ?? '', JSON.stringify(input.brief ?? {}), input.ideaId ?? null, input.coverAssetId ?? null, '브리프 작성', t, t);
+            `insert into projects(id, title, mode, stage, format, language, brief, idea_id, cover_asset_id, next_step, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ).run(id, input.title, input.mode, raw ? 'edit' : 'brief', input.format ?? '', input.language ?? '', JSON.stringify(input.brief ?? {}), input.ideaId ?? null, input.coverAssetId ?? null, raw ? '클립 추가' : '브리프 작성', t, t);
          return repo.getProject(id)!;
       },
       updateProject(id: string, patch: Partial<{ title: string; stage: ProjectRow['stage']; format: string; language: string; nextStep: string; brief: Brief; hooks: Hook[]; coverAssetId: string | null }>) {

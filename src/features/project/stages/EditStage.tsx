@@ -65,22 +65,52 @@ import { AudioPanel } from '@/features/project/stages/AudioPanel';
 import { CaptionsPanel } from '@/features/project/stages/CaptionsPanel';
 import { EditPreview } from '@/features/project/stages/EditPreview';
 import { CutsPanel } from '@/features/project/stages/CutsPanel';
+import { UploadButton, UploadStatus, useFileDrop, useUploader } from '@/features/library/upload';
 
 const sec = (n: number) => `${n.toFixed(2)}초`;
 const DEFAULT_MIX: AudioMix = { originalGainDb: 0, ducking: true };
 
 /** Pick a library video/image to append as a clip. Project-linked sources are listed first. */
-function SourceDialog({ open, onOpenChange, assets, linked, onPick }: { open: boolean; onOpenChange: (v: boolean) => void; assets: Asset[]; linked: Set<string>; onPick: (a: Asset) => void }) {
+function SourceDialog({
+   open,
+   onOpenChange,
+   assets,
+   linked,
+   onPick,
+   onUploaded,
+}: {
+   open: boolean;
+   onOpenChange: (v: boolean) => void;
+   assets: Asset[];
+   linked: Set<string>;
+   onPick: (a: Asset) => void;
+   /** Files uploaded from this dialog, in order, once they are in the library: appended as clips. */
+   onUploaded: (a: Asset[]) => void;
+}) {
+   const qc = useQueryClient();
    const usable = assets.filter(isUsableSource).sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)));
+   const uploader = useUploader((ids) => {
+      const all = qc.getQueryData<{ assets: Asset[] }>(['assets'])?.assets ?? [];
+      const added = ids.map((id) => all.find((a) => a.id === id)).filter((a): a is Asset => !!a && isUsableSource(a));
+      if (added.length) onUploaded(added);
+   });
+   const drop = useFileDrop((files) => void uploader.upload(files), uploader.busy);
    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-         <DialogContent className="sm:max-w-2xl">
+      <Dialog open={open} onOpenChange={(o) => !uploader.busy && onOpenChange(o)}>
+         <DialogContent className="sm:max-w-2xl" {...drop.handlers}>
             <DialogHeader>
                <DialogTitle>클립 추가</DialogTitle>
-               <DialogDescription>라이브러리의 영상이나 이미지를 편집 끝에 붙입니다. 원본 파일은 바뀌지 않습니다.</DialogDescription>
+               <DialogDescription>라이브러리의 영상이나 이미지를 편집 끝에 붙입니다. 컴퓨터의 파일은 끌어다 놓거나 '파일 올리기'로 바로 넣을 수 있습니다. 원본 파일은 바뀌지 않습니다.</DialogDescription>
             </DialogHeader>
+            <div className="flex flex-col gap-2">
+               <div className={cn('flex items-center gap-2 rounded-card border border-dashed px-3 py-2', drop.over ? 'border-border-strong bg-surface-hover' : 'border-border-subtle')}>
+                  <UploadButton onFiles={(files) => void uploader.upload(files)} disabled={uploader.busy} />
+                  <span className="text-meta text-text-muted">또는 영상·사진 파일을 여기로 끌어다 놓으세요</span>
+               </div>
+               <UploadStatus state={uploader.state} error={uploader.error} />
+            </div>
             {usable.length === 0 ? (
-               <EmptyState icon={ListVideo} title="쓸 수 있는 소스가 없습니다" description="라이브러리에서 촬영본이나 생성 결과를 먼저 가져오세요." className="py-8" />
+               <EmptyState icon={ListVideo} title="라이브러리에 쓸 수 있는 소스가 없습니다" description="위에서 파일을 올리면 라이브러리에 들어가고 바로 클립으로 붙습니다." className="py-8" />
             ) : (
                <ul aria-label="소스" className="grid max-h-96 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 overflow-auto">
                   {usable.map((a) => (
@@ -408,7 +438,13 @@ export function EditStage({ project }: { project: Project }) {
                <EmptyState
                   icon={Scissors}
                   title="클립이 없습니다"
-                  description="라이브러리에서 클립을 추가하거나, 제작 단계에서 승인한 샷 후보로 채우세요. 편집은 원본을 바꾸지 않고 시작·끝 지점과 순서만 기록합니다."
+                  description="찍어 둔 영상을 올리거나 라이브러리에서 고르세요. 제작 단계에서 승인한 샷 후보로 채울 수도 있습니다. 편집은 원본을 바꾸지 않고 시작·끝 지점과 순서만 기록합니다."
+                  action={
+                     <Button size="sm" onClick={() => setAdding(true)}>
+                        <Plus aria-hidden />
+                        클립 추가
+                     </Button>
+                  }
                />
             ) : (
                <>
@@ -595,6 +631,11 @@ export function EditStage({ project }: { project: Project }) {
             linked={linked}
             onPick={(a) => {
                setClips((l) => [...l, clipFor(a)]);
+               setSelected(clips.length);
+               setAdding(false);
+            }}
+            onUploaded={(as) => {
+               setClips((l) => [...l, ...as.map(clipFor)]);
                setSelected(clips.length);
                setAdding(false);
             }}

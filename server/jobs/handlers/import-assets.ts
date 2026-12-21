@@ -22,7 +22,7 @@ export function importAssetsHandler(deps: Deps): JobHandler {
       const ffmpeg = locateTool('ffmpeg', deps.env);
       if (!ffprobe || !ffmpeg) throw new Error(`FFmpeg/ffprobe를 찾을 수 없습니다. 설치: ${FFMPEG_INSTALL_HINT}`);
 
-      const summary = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
+      const summary = { imported: 0, duplicates: 0, skipped: 0, failed: 0, assetIds: [] as string[] };
       for (const [i, raw] of paths.entries()) {
          if (signal.aborted) throw new DOMException('aborted', 'AbortError');
          const label = path.basename(String(raw));
@@ -33,6 +33,7 @@ export function importAssetsHandler(deps: Deps): JobHandler {
                summary.skipped++;
                continue;
             }
+            summary.assetIds.push(r.assetId);
             if (r.status === 'duplicate') {
                summary.duplicates++;
                continue;

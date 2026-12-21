@@ -58,7 +58,7 @@ describe('ideas & sources', () => {
       const idea = await req('POST', '/api/ideas', { title: '새벽 시장', lane: 'original', why: '직접 촬영 가능' });
       const p = await req('POST', `/api/ideas/${idea.body.id}/promote`, { mode: 'raw' });
       expect(p.status).toBe(201);
-      expect(p.body).toMatchObject({ title: '새벽 시장', mode: 'raw', stage: 'brief', ideaId: idea.body.id });
+      expect(p.body).toMatchObject({ title: '새벽 시장', mode: 'raw', stage: 'edit', ideaId: idea.body.id });
       const again = (await req('GET', '/api/ideas')).body.ideas[0];
       expect(again.projectId).toBe(p.body.id);
       expect((await req('POST', `/api/ideas/${idea.body.id}/promote`, { mode: 'raw' })).status).toBe(409);

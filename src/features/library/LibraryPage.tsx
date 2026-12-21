@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AudioLines, Copy as CopyIcon, Film, Image as ImageIcon, Images, LayoutGrid, List, Loader2, SearchX, Upload } from 'lucide-react';
+import { AudioLines, Copy as CopyIcon, Film, FolderOpen, Image as ImageIcon, Images, LayoutGrid, List, Loader2, SearchX } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 import { PageHeader } from '@/layouts/PageHeader';
@@ -15,6 +15,7 @@ import { ACTIVE_JOB, api, assetThumbUrl, type Asset } from '@/lib/api';
 import { formatBytes, formatDuration, nearestRatio } from '@/lib/format';
 import { AssetInspector } from '@/features/library/AssetInspector';
 import { ImportDialog } from '@/features/library/ImportDialog';
+import { UploadButton, UploadStatus, useFileDrop, useUploader } from '@/features/library/upload';
 import { cn } from '@/lib/cn';
 
 const KIND_ICON = { image: ImageIcon, video: Film, audio: AudioLines } as const;
@@ -39,6 +40,8 @@ export function LibraryPage() {
    const [selectedId, setSelectedId] = useState<string | null>(null);
    const [open, setOpen] = useState(false);
    const [importing, setImporting] = useState(false);
+   const uploader = useUploader();
+   const drop = useFileDrop((files) => void uploader.upload(files), uploader.busy);
 
    const jobs = useQuery({
       queryKey: ['jobs', 'imports'],
@@ -77,7 +80,12 @@ export function LibraryPage() {
    };
 
    return (
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="relative flex h-full min-h-0 flex-col" {...drop.handlers}>
+         {drop.over && (
+            <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-card border border-dashed border-border-strong bg-surface-raised">
+               <p className="text-body text-text-secondary">여기에 놓으면 라이브러리로 올립니다</p>
+            </div>
+         )}
          <PageHeader
             title="라이브러리"
             count={assets.data ? list.length : undefined}
@@ -89,9 +97,10 @@ export function LibraryPage() {
                         가져오는 중{activeImport.progress !== null ? ` ${Math.round(activeImport.progress * 100)}%` : ''}
                      </Link>
                   )}
-                  <Button size="xs" variant="secondary" onClick={() => setImporting(true)} disabled={assets.isError}>
-                     <Upload aria-hidden />
-                     가져오기
+                  <UploadButton onFiles={(files) => void uploader.upload(files)} disabled={assets.isError || uploader.busy} />
+                  <Button size="xs" variant="ghost" onClick={() => setImporting(true)} disabled={assets.isError}>
+                     <FolderOpen aria-hidden />
+                     폴더에서 가져오기
                   </Button>
                </>
             }
@@ -131,6 +140,11 @@ export function LibraryPage() {
                </>
             }
          />
+         {(uploader.state || uploader.error) && (
+            <div className="border-b border-border-subtle px-4 py-2">
+               <UploadStatus state={uploader.state} error={uploader.error} />
+            </div>
+         )}
          <div className="flex min-h-0 flex-1">
             <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
                {assets.isError ? (
@@ -139,12 +153,15 @@ export function LibraryPage() {
                   <EmptyState
                      icon={Images}
                      title="아직 가져온 에셋이 없습니다"
-                     description="허용 폴더에서 영상·사진·오디오를 고르면 원본은 그대로 두고 라이브러리에 기록합니다."
+                     description="영상·사진·오디오 파일을 이 화면에 끌어다 놓거나 '파일 올리기'를 누르세요. 앱 작업 폴더에 복사본을 만들고, 원래 파일은 건드리지 않습니다."
                      action={
-                        <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
-                           <Upload aria-hidden />
-                           가져오기
-                        </Button>
+                        <div className="flex gap-2">
+                           <UploadButton size="sm" variant="default" onFiles={(files) => void uploader.upload(files)} disabled={uploader.busy} />
+                           <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
+                              <FolderOpen aria-hidden />
+                              폴더에서 가져오기
+                           </Button>
+                        </div>
                      }
                   />
                ) : visible.length === 0 ? (

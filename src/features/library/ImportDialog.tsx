@@ -58,7 +58,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
          <DialogContent className="flex max-h-[80vh] flex-col gap-3 sm:max-w-2xl">
             <DialogHeader>
                <DialogTitle>가져오기</DialogTitle>
-               <DialogDescription>허용 폴더 안의 파일을 고르세요. 원본은 그 자리에 두고 경로와 해시만 기록합니다.</DialogDescription>
+               <DialogDescription>허용 폴더(설정에서 바꿀 수 있음) 안의 파일을 고르세요. 복사하지 않고 원본 위치와 해시만 기록합니다.</DialogDescription>
             </DialogHeader>
 
             <div className="flex min-w-0 items-center gap-2">

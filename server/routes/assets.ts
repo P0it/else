@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { PathError, resolveInsideRoots } from '../paths';
 import { mediaKindOf } from '../media';
 import { hashFile } from '../assets/media-info';
+import { receiveUpload, safeUploadName, UploadError } from '../assets/upload';
 import type { AssetRepo } from '../assets/repo';
 import type { JobQueue } from '../jobs/queue';
 import type { AppContext } from '../context';
@@ -43,6 +44,33 @@ export function registerAssetRoutes(app: FastifyInstance, ctx: AppContext, repo:
       if (accepted.length === 0) return reply.code(400).send({ code: 'NOTHING_TO_IMPORT', message: '가져올 수 있는 파일이 없습니다', rejected });
       const job = queue.enqueue('assets.import', { paths: accepted });
       return reply.code(201).send({ jobId: job.id, accepted: accepted.length, rejected });
+   });
+
+   /**
+    * A file dropped into the browser. Browsers never reveal its local path, so the bytes are copied into
+    * workspace/uploads and imported from there; the owner's own copy is not touched. Body: raw bytes
+    * (application/octet-stream), name in the x-file-name header (URI-encoded).
+    */
+   app.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
+   app.post('/api/assets/upload', async (req, reply) => {
+      if (req.headers['content-type'] !== 'application/octet-stream' || !req.body) {
+         return reply.code(400).send({ code: 'INVALID', message: '올릴 파일이 필요합니다' });
+      }
+      let received: Awaited<ReturnType<typeof receiveUpload>>;
+      try {
+         const name = safeUploadName(String(req.headers['x-file-name'] ?? ''));
+         received = await receiveUpload(req.body as NodeJS.ReadableStream, ctx.layout.uploads, name);
+      } catch (e) {
+         if (e instanceof UploadError) return reply.code(e.code === 'TOO_LARGE' ? 413 : 400).send({ code: e.code, message: e.message });
+         throw e;
+      }
+      const existing = repo.byHash(received.sha256);
+      if (existing) {
+         rmSync(received.dir, { recursive: true, force: true });
+         return reply.send({ duplicate: true, assetId: existing.id });
+      }
+      const job = queue.enqueue('assets.import', { paths: [received.file] });
+      return reply.code(201).send({ jobId: job.id, accepted: 1, rejected: [] });
    });
 
    app.get('/api/assets/:id/thumb', async (req, reply) => {

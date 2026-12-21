@@ -86,6 +86,40 @@ export type Asset = {
    importedAt: string;
 };
 export type ImportResult = { jobId: string; accepted: number; rejected: { path: string; code: string }[] };
+/** Output of an assets.import job. */
+export type ImportSummary = { imported: number; duplicates: number; skipped: number; failed: number; assetIds?: string[] };
+/** A dropped file: either queued for import, or already in the library (same bytes). */
+export type UploadResult = ImportResult | { duplicate: true; assetId: string };
+
+/**
+ * Uploads one file's bytes (no local path exists in a browser). XHR rather than fetch because only XHR reports
+ * real upload progress. The server copies it into workspace/uploads and imports it from there.
+ */
+export function uploadAsset(file: File, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<UploadResult> {
+   return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/assets/upload');
+      xhr.setRequestHeader('content-type', 'application/octet-stream');
+      xhr.setRequestHeader('x-file-name', encodeURIComponent(file.name));
+      xhr.upload.onprogress = (e) => {
+         if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+      };
+      xhr.onload = () => {
+         let data: { code?: string; message?: string } | null = null;
+         try {
+            data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+         } catch {
+            data = null;
+         }
+         if (xhr.status >= 200 && xhr.status < 300) resolve(data as UploadResult);
+         else reject(new ApiError(xhr.status, data?.code ?? 'ERROR', data?.message ?? `올리기 실패 (${xhr.status})`));
+      };
+      xhr.onerror = () => reject(new ApiError(0, 'UNREACHABLE', '로컬 서버에 연결할 수 없습니다'));
+      xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
+      signal?.addEventListener('abort', () => xhr.abort(), { once: true });
+      xhr.send(file);
+   });
+}
 
 export type IdeaLane = 'trend' | 'original' | 'experimental';
 export type IdeaMedium = 'short' | 'long' | 'vertical';

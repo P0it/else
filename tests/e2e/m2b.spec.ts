@@ -18,7 +18,7 @@ const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('
 
 test('import from an approved folder: one asset per content, duplicate counted, real thumbnails', async ({ page }) => {
    await open(page, '/library');
-   await page.getByRole('button', { name: '가져오기' }).first().click();
+   await page.getByRole('button', { name: '폴더에서 가져오기' }).first().click();
    const dialog = page.getByRole('dialog', { name: '가져오기' });
    await dialog.getByRole('list', { name: '폴더 내용' }).getByRole('button').first().click(); // the media root
    await dialog.getByRole('button', { name: 'trip' }).click();

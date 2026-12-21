@@ -85,7 +85,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       layout,
       settings: loadSettings(db, { approvedRoots: opts.approvedRoots }),
       tools: createToolsCache({ env: opts.toolsEnv ?? process.env }),
-      mediaRoots: () => [...ctx.settings.approvedRoots, layout.generated],
+      mediaRoots: () => [...ctx.settings.approvedRoots, layout.generated, layout.uploads],
    };
 
    const env = opts.toolsEnv ?? process.env;
@@ -118,7 +118,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       db,
       {
          'tools.selftest': selftestHandler(env),
-         'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => ctx.settings.approvedRoots, env }),
+         'assets.import': importAssetsHandler({ repo: assets, thumbsDir: layout.thumbs, roots: () => [...ctx.settings.approvedRoots, layout.uploads], env }),
          'edit.render': renderEditHandler({ edits, assets, rendersDir: layout.renders, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
          'edit.preview': previewEditHandler({ assets, previewsDir: layout.previews, fontsDir: opts.fontsDir ?? DEFAULT_FONTS, roots: ctx.mediaRoots, env }),
          'edit.silence': silenceEditHandler({ edits, assets, tempDir: layout.temp, roots: ctx.mediaRoots, env }),

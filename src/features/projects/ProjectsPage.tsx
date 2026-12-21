@@ -26,7 +26,7 @@ export function NewProjectDialog({ open, onOpenChange, defaultMode = 'idea' }: {
          qc.invalidateQueries({ queryKey: ['projects'] });
          setTitle('');
          onOpenChange(false);
-         navigate(`/projects/${p.id}/brief`);
+         navigate(`/projects/${p.id}/${p.stage}`);
       },
    });
    return (
@@ -58,6 +58,9 @@ export function NewProjectDialog({ open, onOpenChange, defaultMode = 'idea' }: {
                         <SelectItem value="raw">{MODE_LABELS.raw}</SelectItem>
                      </SelectContent>
                   </Select>
+                  <p className="text-meta text-text-muted">
+                     {mode === 'raw' ? '찍어 둔 영상으로 바로 편집 단계에서 시작합니다. 브리프는 나중에 써도 됩니다.' : '브리프 → 스크립트 → 스토리보드 순서로 시작합니다.'}
+                  </p>
                </div>
                {create.isError && <p className="text-meta text-danger">만들지 못했습니다: {String(create.error)}</p>}
                <DialogFooter>
