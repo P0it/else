@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../server/app';
 import { fakeAgentRunner } from '../../server/agent/fake-runner';
-import { fakeSocialClient } from '../../server/social/fake';
+import { fakeSocialClient, fakeThumbFetcher } from '../../server/social/fake';
 import { SocialError, type SocialClient } from '../../server/social/monid';
 import { localDay, scheduleDailyRadar, type DailyRepo } from '../../server/radar/daily';
 import { xPostsFromOutput } from '../../server/social/normalize';
@@ -17,7 +17,7 @@ const headers = { host: HOST, origin: ORIGIN };
 const boot = async (socialClient: SocialClient = fakeSocialClient) => {
    const root = path.join(ws.dir, 'Videos');
    mkdirSync(root, { recursive: true });
-   app = await buildApp({ workspace: path.join(ws.dir, 'ws'), allowedOrigins: [ORIGIN], approvedRoots: [root], agentRunner: fakeAgentRunner, socialClient, dailySchedule: false });
+   app = await buildApp({ workspace: path.join(ws.dir, 'ws'), allowedOrigins: [ORIGIN], approvedRoots: [root], agentRunner: fakeAgentRunner, socialClient, dailySchedule: false, thumbFetcher: fakeThumbFetcher });
 };
 const req = async (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: unknown) => {
    const r = await app.inject({ method, url, headers, payload: payload as object });
@@ -85,6 +85,14 @@ describe('daily radar', () => {
       expect(d.items.some((i: { url: string }) => i.url.includes('demoOLD0001'))).toBe(false); // older than a week
       const x = d.items.find((i: { platform: string }) => i.platform === 'x');
       expect(x.source).toBe('오늘 철학');
+      expect(x.creatorName).toBe('데모 계정');
+      // thumbnails are local copies served by the app
+      for (const i of d.items) expect(i.thumb).toBe(`/api/radar/daily/items/${i.id}/thumb`);
+      const img = await app.inject({ method: 'GET', url: x.thumb, headers });
+      expect(img.statusCode).toBe(200);
+      expect(img.headers['content-type']).toMatch(/^image\/jpeg/);
+      expect((await app.inject({ method: 'GET', url: '/api/radar/daily/items/nope/thumb', headers })).statusCode).toBe(404);
+      expect(d.items.find((i: { platform: string }) => i.platform === 'youtube').durationSec).toBe(320);
       expect((await req('POST', `/api/radar/daily/items/${x.id}/keep`)).status).toBe(400);
 
       const tt = d.items.find((i: { platform: string }) => i.platform === 'tiktok');

@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { JobQueue } from '../jobs/queue';
 import type { ScoutRepo } from '../scout/repo';
-import { DAILY_JOB, localDay, type DailyRepo } from '../radar/daily';
+import { existsSync } from 'node:fs';
+import send from '@fastify/send';
+import { DAILY_JOB, localDay, radarThumbPath, type DailyRepo } from '../radar/daily';
 import { normalizeVideoUrl } from '../social/normalize';
 
 const Id = z.object({ id: z.string().min(1).max(64) });
@@ -12,7 +14,7 @@ const WatchBody = z.object({
    value: z.string().trim().min(1).max(60),
 });
 
-export function registerRadarRoutes(app: FastifyInstance, deps: { daily: DailyRepo; scout: ScoutRepo; queue: JobQueue }) {
+export function registerRadarRoutes(app: FastifyInstance, deps: { daily: DailyRepo; scout: ScoutRepo; queue: JobQueue; thumbsDir: string }) {
    const { daily, scout, queue } = deps;
 
    app.get('/api/radar/watch', async () => ({ watch: daily.watch() }));
@@ -45,6 +47,15 @@ export function registerRadarRoutes(app: FastifyInstance, deps: { daily: DailyRe
       return reply.code(201).send(queue.enqueue(DAILY_JOB, { day: localDay() }));
    });
 
+   app.get('/api/radar/daily/items/:id/thumb', async (req, reply) => {
+      const p = Id.safeParse(req.params);
+      const file = p.success ? daily.thumbFile(p.data.id) : null;
+      const full = file ? radarThumbPath(deps.thumbsDir, file) : null;
+      if (!full || !existsSync(full)) return reply.code(404).send({ code: 'NO_THUMB' });
+      const r = await send(req.raw, full, { maxAge: 86_400_000, dotfiles: 'deny' });
+      return reply.code(r.statusCode).headers({ ...r.headers, 'x-content-type-options': 'nosniff' }).send(r.stream);
+   });
+
    /** Puts a daily video into the scout inbox (as observed, without analysis). X posts are not videos and stay in the daily list. */
    app.post('/api/radar/daily/items/:id/keep', async (req, reply) => {
       const { id } = Id.parse(req.params);
@@ -58,7 +69,7 @@ export function registerRadarRoutes(app: FastifyInstance, deps: { daily: DailyRe
          scout.addFromDaily({
             jobId: null,
             topic: `데일리 ${item.day} · ${item.source}`,
-            video: { url: norm.url, platform: norm.platform, title: item.title, creator: item.creator, creatorId: '', publishedAt: item.publishedAt, durationSec: null, thumbnailUrl: null, metrics: item.metrics },
+            video: { url: norm.url, platform: norm.platform, title: item.title, creator: item.creator, creatorId: '', publishedAt: item.publishedAt, durationSec: item.durationSec, thumbnailUrl: null, metrics: item.metrics },
             observedAt: item.observedAt,
             provenance: `daily:${item.provenance}`,
          });

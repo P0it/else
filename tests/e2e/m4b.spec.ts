@@ -55,6 +55,13 @@ test('daily radar: add a keyword and an account, pull today, keep a video in the
    for (const name of ['TikTok', 'YouTube', 'Instagram', 'X']) await expect(page.getByRole('region', { name: new RegExp(`^${name}`) })).toBeVisible();
    await expect(page.getByText('[데모] 오래된 영상')).toHaveCount(0);
    await expect(page.getByRole('region', { name: /^X/ }).getByRole('button', { name: /받은편지함에 담기/ })).toHaveCount(0);
+   // feed look: local thumbnails load; X shows as a post with name, handle and reactions
+   const thumb = page.getByRole('region', { name: /^TikTok/ }).locator('img').first();
+   await expect(thumb).toBeVisible();
+   expect(await thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+   const post = page.getByRole('article', { name: '데모 계정의 글' });
+   await expect(post.getByText('@demo_x')).toBeVisible();
+   await expect(post.getByLabel('리포스트')).toBeVisible();
 
    const axe = await new AxeBuilder({ page }).include('main').analyze();
    expect(axe.violations).toEqual([]);

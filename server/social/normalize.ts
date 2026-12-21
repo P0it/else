@@ -109,7 +109,7 @@ export function redditPostsFromOutput(output: unknown): ObservedPost[] {
    });
 }
 
-export type ObservedXPost = { url: string; text: string; creator: string; publishedAt: string | null; metrics: Metric[] };
+export type ObservedXPost = { url: string; text: string; creator: string; creatorName: string; publishedAt: string | null; thumbnailUrl: string | null; metrics: Metric[] };
 
 /** X posts from the free search (found through Google, so coverage is partial). */
 export function xPostsFromOutput(output: unknown): ObservedXPost[] {
@@ -130,7 +130,9 @@ export function xPostsFromOutput(output: unknown): ObservedXPost[] {
             url: `https://x.com/${m[1]}/status/${m[2]}`,
             text: str(r.text).replace(/\s+/g, ' ').trim().slice(0, 400),
             creator: str(r.author?.handle).slice(0, 120),
+            creatorName: str((r.author as { displayName?: unknown } | undefined)?.displayName).slice(0, 120),
             publishedAt: str(r.postedAt) || null,
+            thumbnailUrl: str(r.thumbnailUrl) || null,
             metrics: [
                { label: '조회수', value: num(r.views), unit: '회' },
                { label: '좋아요', value: num(r.likes), unit: '개' },

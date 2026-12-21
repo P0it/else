@@ -57,6 +57,10 @@ export type DailyItem = {
    observedAt: string;
    provenance: string;
    referenceId: string | null;
+   creatorName: string | null;
+   durationSec: number | null;
+   /** App-served local copy of the thumbnail, or null. */
+   thumb: string | null;
 };
 
 export const radarApi = {

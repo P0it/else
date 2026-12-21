@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, ExternalLink, Inbox, Loader2, Plus, RefreshCw, X } from 'lucide-react';
+import { CalendarDays, Loader2, Plus, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { StatusChip } from '@/patterns/StatusChip';
-import { formatTime, jobStatusChip } from '@/patterns/JobRow';
+import { jobStatusChip } from '@/patterns/JobRow';
+import { PostCard, VideoCard } from '@/features/radar/DailyFeed';
 import { EmptyState } from '@/patterns/EmptyState';
 import { ServerError } from '@/patterns/ServerError';
 import { api, ApiError, type Job } from '@/lib/api';
-import { radarApi, type DailyItem, type DailyPlatform, type WatchItem } from '@/lib/scout-api';
+import { radarApi, type DailyPlatform, type WatchItem } from '@/lib/scout-api';
 
 const PLATFORM_ORDER: { value: DailyPlatform; label: string; how: string }[] = [
    { value: 'tiktok', label: 'TikTok', how: '키워드 · 최근 24시간 · 좋아요 많은 순' },
@@ -79,54 +80,6 @@ function WatchEditor({ kind, label, placeholder, items }: { kind: WatchItem['kin
    );
 }
 
-function ItemRow({ item }: { item: DailyItem }) {
-   const qc = useQueryClient();
-   const keep = useMutation({
-      mutationFn: () => radarApi.keep(item.id),
-      onSuccess: () => {
-         qc.invalidateQueries({ queryKey: ['radar', 'daily'] });
-         qc.invalidateQueries({ queryKey: ['scout'] });
-      },
-   });
-   const video = item.platform !== 'x';
-   return (
-      <li className="flex flex-col gap-1 border-b border-border-subtle py-3 last:border-b-0">
-         <p className="text-meta flex flex-wrap items-center gap-1.5 text-text-muted">
-            <span className="rounded-md bg-surface-selected px-1.5 text-text-secondary">{item.source}</span>
-            {item.creator && <span>{item.creator}</span>}
-            {item.publishedAt && <span>· 게시 {formatTime(item.publishedAt).slice(0, 16)}</span>}
-         </p>
-         <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-body inline-flex items-start gap-1.5 hover:underline">
-            <span className="line-clamp-2 break-words">{item.title || item.url}</span>
-            <ExternalLink className="mt-1 size-3.5 shrink-0 text-text-muted" aria-label="새 창에서 열기" />
-         </a>
-         <div className="flex flex-wrap items-center justify-between gap-2">
-            <dl className="text-meta flex flex-wrap gap-x-3 gap-y-1">
-               {item.metrics.map((m) => (
-                  <div key={m.label} className="flex gap-1">
-                     <dt className="text-text-muted">{m.label}</dt>
-                     {m.value === null ? <dd className="text-text-muted">알 수 없음</dd> : <dd className="text-mono text-text-primary">{`${m.value.toLocaleString('en-US')}${m.unit}`}</dd>}
-                  </div>
-               ))}
-            </dl>
-            {video &&
-               (item.referenceId ? (
-                  <span className="text-meta inline-flex items-center gap-1 text-text-muted">
-                     <Check className="size-3.5" aria-hidden />
-                     받은편지함에 있음
-                  </span>
-               ) : (
-                  <Button size="xs" variant="outline" disabled={keep.isPending} onClick={() => keep.mutate()} aria-label={`${item.title || item.url} 받은편지함에 담기`}>
-                     <Inbox aria-hidden />
-                     받은편지함에 담기
-                  </Button>
-               ))}
-         </div>
-         {keep.isError && <p className="text-meta text-danger">{errorText(keep.error)}</p>}
-      </li>
-   );
-}
-
 /** Radar "데일리" tab: once-a-day free pull for the owner's keywords and watched Instagram accounts. */
 export function DailyPanel() {
    const qc = useQueryClient();
@@ -155,7 +108,7 @@ export function DailyPanel() {
                <WatchEditor kind="instagram" label="지켜볼 Instagram 계정 (최대 10개)" placeholder="예: natgeo" items={watch.filter((w) => w.kind === 'instagram')} />
             </div>
             <p className="text-meta text-text-muted">
-               무료 근사입니다. 플랫폼 전체의 트렌딩이 아니라, 내 키워드와 계정 안에서 최근에 올라와 반응이 큰 글을 모읍니다. 앱이 켜져 있으면 하루 한 번 자동으로 가져옵니다(에이전트 없음, 비용 없음). Threads는 무료로 가져올 수 없어 빠져 있습니다.
+               무료 근사입니다. 플랫폼 전체의 트렌딩이 아니라, 내 키워드와 계정 안에서 최근에 올라와 반응이 큰 글을 모읍니다. 앱이 켜져 있으면 하루 한 번 자동으로 가져옵니다(에이전트 없음, 비용 없음). Threads는 Monid 무료 등급에 엔드포인트가 없어 가져올 수 없습니다.
             </p>
          </section>
 
@@ -201,21 +154,31 @@ export function DailyPanel() {
                description="키워드를 추가하고 '지금 가져오기'를 누르거나, 앱을 켜 두면 하루 한 번 자동으로 모입니다."
             />
          ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="flex flex-col gap-6">
                {PLATFORM_ORDER.map((p) => {
                   const list = items.filter((i) => i.platform === p.value);
                   if (!list.length) return null;
                   return (
-                     <section key={p.value} aria-labelledby={`daily-${p.value}`} className="flex min-w-0 flex-col rounded-card border border-border-subtle px-4 pt-3 pb-1">
-                        <h2 id={`daily-${p.value}`} className="text-body-lg font-medium">
-                           {p.label} <span className="text-meta text-text-muted">{list.length}개</span>
-                        </h2>
-                        <p className="text-meta text-text-muted">{p.how}</p>
-                        <ul>
-                           {list.map((i) => (
-                              <ItemRow key={i.id} item={i} />
-                           ))}
-                        </ul>
+                     <section key={p.value} aria-labelledby={`daily-${p.value}`} className="flex min-w-0 flex-col gap-3">
+                        <header>
+                           <h2 id={`daily-${p.value}`} className="text-body-lg font-medium">
+                              {p.label} <span className="text-meta text-text-muted">{list.length}개</span>
+                           </h2>
+                           <p className="text-meta text-text-muted">{p.how}</p>
+                        </header>
+                        {p.value === 'x' ? (
+                           <ul className="max-w-xl rounded-card border border-border-subtle">
+                              {list.map((i) => (
+                                 <PostCard key={i.id} item={i} />
+                              ))}
+                           </ul>
+                        ) : (
+                           <ul className={p.value === 'youtube' ? 'grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6' : 'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-9'}>
+                              {list.map((i) => (
+                                 <VideoCard key={i.id} item={i} />
+                              ))}
+                           </ul>
+                        )}
                      </section>
                   );
                })}

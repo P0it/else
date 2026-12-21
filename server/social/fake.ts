@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { FREE_ENDPOINTS, SocialError, type SocialClient } from './monid';
 
 /**
@@ -12,9 +13,9 @@ export const fakeSocialClient: SocialClient = async (endpoint, input, signal) =>
    // queries containing '오늘' get freshly posted demo rows (the daily radar keeps only recent posts)
    const today = String(input.query ?? '').includes('오늘');
    if (today && endpoint === FREE_ENDPOINTS.youtubeSearch)
-      return ok({ videos: [{ id: 'demoTODAY01', url: 'https://www.youtube.com/watch?v=demoTODAY01', title: `[데모] ${input.query} 오늘 올라온 영상`, channel: { id: 'UCdemo', name: '데모 채널' }, views: 5400, likes: 210, comments: null, durationSeconds: 320, postedAt: recent }, { id: 'demoOLD0001', url: 'https://www.youtube.com/watch?v=demoOLD0001', title: '[데모] 오래된 영상', channel: { name: '데모' }, views: 1, postedAt: '2020-01-01T00:00:00.000Z' }] });
+      return ok({ videos: [{ id: 'demoTODAY01', url: 'https://www.youtube.com/watch?v=demoTODAY01', title: `[데모] ${input.query} 오늘 올라온 영상`, channel: { id: 'UCdemo', name: '데모 채널' }, views: 5400, likes: 210, comments: null, durationSeconds: 320, postedAt: recent, thumbnailUrl: 'https://demo.invalid/yt.jpg' }, { id: 'demoOLD0001', url: 'https://www.youtube.com/watch?v=demoOLD0001', title: '[데모] 오래된 영상', channel: { name: '데모' }, views: 1, postedAt: '2020-01-01T00:00:00.000Z' }] });
    if (today && endpoint === FREE_ENDPOINTS.tiktokSearch)
-      return ok({ videos: [{ id: '7799999999999999999', url: 'https://www.tiktok.com/@demo_today/video/7799999999999999999', text: `[데모] ${input.query} 틱톡`, author: { handle: 'demo_today' }, views: 120000, likes: 9100, comments: 88, shares: 400, durationSeconds: 31, postedAt: recent }] });
+      return ok({ videos: [{ id: '7799999999999999999', url: 'https://www.tiktok.com/@demo_today/video/7799999999999999999', text: `[데모] ${input.query} 틱톡`, author: { handle: 'demo_today' }, views: 120000, likes: 9100, comments: 88, shares: 400, durationSeconds: 31, postedAt: recent, thumbnailUrl: 'https://demo.invalid/tt.jpg' }] });
    switch (endpoint) {
       case FREE_ENDPOINTS.youtubeSearch:
          return ok({
@@ -46,9 +47,9 @@ export const fakeSocialClient: SocialClient = async (endpoint, input, signal) =>
       case FREE_ENDPOINTS.tiktokAccountVideos:
          return ok({ handle: input.handle, videos: [] });
       case FREE_ENDPOINTS.xSearch:
-         return ok({ posts: [{ id: '1', url: 'https://x.com/demo_x/status/1999', author: { handle: 'demo_x' }, text: `[데모] ${String(input.query).split(' after:')[0]}에 대한 X 글`, likes: 77, comments: 5, reposts: 12, views: null, postedAt: recent }] });
+         return ok({ posts: [{ id: '1', url: 'https://x.com/demo_x/status/1999', author: { handle: 'demo_x', displayName: '데모 계정' }, thumbnailUrl: 'https://demo.invalid/x.jpg', text: `[데모] ${String(input.query).split(' after:')[0]}에 대한 X 글`, likes: 77, comments: 5, reposts: 12, views: null, postedAt: recent }] });
       case FREE_ENDPOINTS.instagramReels:
-         return ok({ reels: [{ id: 'r1', url: `https://www.instagram.com/reel/DemoReel1/`, author: { handle: input.handle }, text: '[데모] 계정의 최근 릴스', likes: 340, comments: 12, views: 8800, durationSeconds: 15, postedAt: recent }] });
+         return ok({ reels: [{ id: 'r1', url: `https://www.instagram.com/reel/DemoReel1/`, author: { handle: input.handle }, text: '[데모] 계정의 최근 릴스', likes: 340, comments: 12, views: 8800, durationSeconds: 15, postedAt: recent, thumbnailUrl: 'https://demo.invalid/ig.jpg' }] });
       case FREE_ENDPOINTS.redditSearch:
          return ok({ posts: [{ id: 'r1', url: 'https://www.reddit.com/r/demo/comments/r1/demo/', title: '[데모] 새벽 산책 루틴 있나요?', subreddit: 'demo', likes: 120, comments: 45, postedAt: '2026-12-01T00:00:00.000Z', text: '[데모] 본문' }] });
       case FREE_ENDPOINTS.youtubeVideo:
@@ -57,3 +58,7 @@ export const fakeSocialClient: SocialClient = async (endpoint, input, signal) =>
    }
    throw new SocialError(`허용되지 않은 엔드포인트입니다: ${endpoint}`, 'NOT_ALLOWED');
 };
+
+/** Demo thumbnails: the bundled demo still, never a network fetch. */
+export const fakeThumbFetcher = async (url: string) =>
+   url.startsWith('https://demo.invalid/') ? { bytes: new Uint8Array(readFileSync('public/demo-media/rain-city.jpg')), ext: 'jpg' } : null;

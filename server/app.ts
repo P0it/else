@@ -40,6 +40,8 @@ import { createMonidClient, type SocialClient } from './social/monid';
 import { fakeSocialClient } from './social/fake';
 import { createDailyRepo, DAILY_JOB, dailyRadarHandler, scheduleDailyRadar } from './radar/daily';
 import { registerRadarRoutes } from './routes/radar';
+import type { ThumbFetcher } from './radar/thumbs';
+import { fakeThumbFetcher } from './social/fake';
 import type { AgentRunner } from './agent/types';
 import { registerAgentRoutes } from './routes/agent';
 
@@ -60,6 +62,8 @@ export type AppOptions = {
    socialClient?: SocialClient;
    /** Daily radar auto-pull (once a day while the app runs). Default on; tests turn it off. */
    dailySchedule?: boolean;
+   /** Thumbnail downloader for the daily radar (tests and demo mode use a local one). */
+   thumbFetcher?: ThumbFetcher;
 };
 
 const DEFAULT_FONTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'pretendard', 'dist', 'public', 'static');
@@ -133,7 +137,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
          }),
          'agent.director': agentDirectorHandler({ creative, agents, runner }),
          'agent.scout': agentScoutHandler({ scout, agents, runner, client: social }),
-         [DAILY_JOB]: dailyRadarHandler({ daily, client: social }),
+         [DAILY_JOB]: dailyRadarHandler({ daily, client: social, thumbsDir: layout.thumbs, fetchThumb: opts.thumbFetcher ?? (env.ELSE_AGENT_FAKE === '1' ? fakeThumbFetcher : undefined) }),
       },
       { onCancelWaiting: (jobId) => agents.rejectPendingForJob(jobId, 'owner') }
    );
@@ -161,6 +165,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
    registerReviewRoutes(app, ctx, creative, edits, review, queue);
    registerAgentRoutes(app, { db, creative, agents, queue });
    registerScoutRoutes(app, { db, creative, scout, queue });
-   registerRadarRoutes(app, { daily, scout, queue });
+   registerRadarRoutes(app, { daily, scout, queue, thumbsDir: layout.thumbs });
    return app;
 }
