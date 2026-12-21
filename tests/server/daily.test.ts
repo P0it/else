@@ -104,6 +104,24 @@ describe('daily radar', () => {
       expect(again.body.alreadyInInbox).toBe(true);
       expect((await req('GET', '/api/scout/references')).body.references).toHaveLength(1);
 
+      // analyze the kept video: the scout fills its analysis in place (no new row), once
+      const refId = kept.body.reference.id;
+      const an = await req('POST', `/api/scout/references/${refId}/analyze`);
+      expect(an.status).toBe(201);
+      const aj = await waitStatus(an.body.id);
+      expect(aj.status).toBe('succeeded');
+      expect(aj.output.recorded).toBe(1);
+      const refs = (await req('GET', '/api/scout/references')).body.references;
+      expect(refs).toHaveLength(1);
+      expect(refs[0]).toMatchObject({ id: refId, lane: 'trend', analysis: { signal: '[데모] 담은 영상 신호' } });
+      expect((await req('POST', `/api/scout/references/${refId}/analyze`)).status).toBe(409);
+      expect((await req('POST', '/api/scout/references/nope/analyze')).status).toBe(404);
+      // the public run endpoint cannot smuggle analyze mode
+      const plain = await req('POST', '/api/scout/runs', { topic: 't', platforms: ['youtube'], count: 1, analyzeId: refId });
+      expect(plain.status).toBe(201);
+      expect(JSON.stringify(plain.body.input ?? {})).not.toContain('analyzeId');
+      await waitStatus(plain.body.id);
+
       // a second pull the same day adds nothing new
       const second = await waitStatus((await req('POST', '/api/radar/daily/run')).body.id);
       expect(second.output.added).toBe(0);

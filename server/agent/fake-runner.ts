@@ -36,6 +36,12 @@ export const fakeScoutRunner: AgentRunner = async ({ tools, log, signal, prompt 
       return t.handler(args);
    };
    log('info', '에이전트 시작 — 모델 fake (테스트용), 인증 구독');
+   const one = /분석할 영상 하나: (\S+)/.exec(prompt)?.[1];
+   if (one) {
+      await call('read_comments', { url: one }).catch(() => undefined);
+      await call('record_reference', { url: one, lane: 'trend', analysis: { signal: '[데모] 담은 영상 신호', audienceHypothesis: '[데모] 가설', creativeNotes: '[데모] 구성', originalityAngle: '[데모] 다른 시선' } });
+      return { model: 'fake', authSource: 'none', costUsd: 0, usage: null, turns: 2, finalText: 'ok' };
+   }
    const count = Number(/기록할 개수: (\d+)/.exec(prompt)?.[1] ?? 1);
    const platforms = (/플랫폼: (.+)/.exec(prompt)?.[1] ?? '').split(', ');
    const candidates: string[] = [];

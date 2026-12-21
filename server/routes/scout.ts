@@ -38,11 +38,23 @@ export function registerScoutRoutes(app: FastifyInstance, deps: { db: Db; creati
    const { db, creative, scout, queue } = deps;
 
    app.post('/api/scout/runs', async (req, reply) => {
-      const body = ScoutRequest.safeParse(req.body);
+      const body = ScoutRequest.omit({ analyzeId: true }).safeParse(req.body);
       if (!body.success) return reply.code(400).send({ code: 'BAD_REQUEST', message: body.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
       const active = db.prepare(`select id from jobs where type = 'agent.scout' and status in (${ACTIVE.map(() => '?').join(',')}) limit 1`).get(...ACTIVE) as { id: string } | undefined;
       if (active) return reply.code(409).send({ code: 'ALREADY_RUNNING', message: '스카우트가 이미 실행 중입니다', jobId: active.id });
       return reply.code(201).send(queue.enqueue('agent.scout', { ...body.data, actor: LOCAL_ACTOR }));
+   });
+
+   /** Runs the scout on one reference that has no analysis yet (e.g. kept from the daily radar). */
+   app.post('/api/scout/references/:id/analyze', async (req, reply) => {
+      const { id } = z.object({ id: z.string().min(1).max(64) }).parse(req.params);
+      const ref = scout.get(id);
+      if (!ref) return reply.code(404).send({ code: 'NOT_FOUND' });
+      if (Object.keys(ref.analysis).length) return reply.code(409).send({ code: 'ALREADY_ANALYZED', message: '이미 분석된 레퍼런스입니다' });
+      const active = db.prepare(`select id from jobs where type = 'agent.scout' and status in (${ACTIVE.map(() => '?').join(',')}) limit 1`).get(...ACTIVE) as { id: string } | undefined;
+      if (active) return reply.code(409).send({ code: 'ALREADY_RUNNING', message: '스카우트가 이미 실행 중입니다. 끝난 뒤 다시 누르세요', jobId: active.id });
+      const platform = ref.platform as 'youtube' | 'tiktok' | 'instagram';
+      return reply.code(201).send(queue.enqueue('agent.scout', { topic: ref.topic.slice(0, 200) || ref.title.slice(0, 200) || '레퍼런스 분석', platforms: [platform], count: 1, links: [], instagramHandles: [], analyzeId: id, actor: LOCAL_ACTOR }));
    });
 
    app.get('/api/scout/references', async (req) => {

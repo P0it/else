@@ -70,5 +70,10 @@ test('daily radar: add a keyword and an account, pull today, keep a video in the
    await tiktok.getByRole('button', { name: /받은편지함에 담기/ }).click();
    await expect(tiktok.getByText('받은편지함에 있음')).toBeVisible();
    await page.getByRole('tab', { name: '레퍼런스' }).click();
-   await expect(page.getByRole('article', { name: /오늘 철학 틱톡/ })).toBeVisible();
+   const card = page.getByRole('article', { name: /오늘 철학 틱톡/ });
+   await expect(card).toBeVisible();
+   await expect(card.getByText('아직 분석하지 않았습니다', { exact: false })).toBeVisible();
+   await card.getByRole('button', { name: '분석하기' }).click();
+   await expect(card.getByText('[데모] 담은 영상 신호')).toBeVisible({ timeout: 15000 });
+   await expect(card.getByRole('button', { name: '분석하기' })).toHaveCount(0);
 });

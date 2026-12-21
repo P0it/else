@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Inbox, Link2, Lightbulb, Loader2, Search, Trash2, X } from 'lucide-react';
+import { ExternalLink, Inbox, Link2, Lightbulb, Loader2, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -255,7 +255,7 @@ function NewIdeaDialog({ reference, onOpenChange }: { reference: ScoutReference 
    );
 }
 
-function ReferenceCard({ r, ideas, onNewIdea }: { r: ScoutReference; ideas: Idea[]; onNewIdea: () => void }) {
+function ReferenceCard({ r, ideas, onNewIdea, busy }: { r: ScoutReference; ideas: Idea[]; onNewIdea: () => void; busy: boolean }) {
    const qc = useQueryClient();
    const [ideaId, setIdeaId] = useState('');
    const done = () => {
@@ -264,9 +264,11 @@ function ReferenceCard({ r, ideas, onNewIdea }: { r: ScoutReference; ideas: Idea
    };
    const link = useMutation({ mutationFn: () => scoutApi.link(r.id, ideaId), onSuccess: done });
    const discard = useMutation({ mutationFn: () => scoutApi.discard(r.id), onSuccess: done });
+   const analyze = useMutation({ mutationFn: () => scoutApi.analyze(r.id), onSettled: () => qc.invalidateQueries({ queryKey: ['jobs', 'agent.scout'] }) });
+   const unanalyzed = r.status !== 'needs_human' && Object.keys(r.analysis).length === 0;
    const open = r.status === 'new' || r.status === 'needs_human';
    const linkedIdea = r.ideaId ? ideas.find((i) => i.id === r.ideaId) : undefined;
-   const error = link.error ?? discard.error;
+   const error = link.error ?? discard.error ?? analyze.error;
    const headingId = `scout-ref-${r.id}`;
    return (
       <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border border-border-subtle p-4">
@@ -303,6 +305,15 @@ function ReferenceCard({ r, ideas, onNewIdea }: { r: ScoutReference; ideas: Idea
             </dl>
          )}
 
+         {unanalyzed && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md bg-surface-selected px-3 py-2">
+               <p className="text-meta flex-1 text-text-secondary">아직 분석하지 않았습니다. 에이전트가 대본·댓글을 읽고 크리에이터의 다른 영상과 비교해 분석합니다(무료 호출 몇 회, 구독 사용량).</p>
+               <Button size="sm" variant="secondary" disabled={busy || analyze.isPending} onClick={() => analyze.mutate()}>
+                  {busy || analyze.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
+                  {busy ? '스카우트 실행 중' : '분석하기'}
+               </Button>
+            </div>
+         )}
          {Object.keys(r.analysis).length > 0 && (
             <div className="flex flex-col gap-1.5">
                <p className="text-meta font-medium text-text-secondary">분석 (추정)</p>
@@ -416,7 +427,7 @@ export function ScoutPanel({ ideas }: { ideas: Idea[] }) {
          ) : (
             <div className="flex flex-col gap-3">
                {visible.map((r) => (
-                  <ReferenceCard key={r.id} r={r} ideas={ideas} onNewIdea={() => setIdeaFor(r)} />
+                  <ReferenceCard key={r.id} r={r} ideas={ideas} onNewIdea={() => setIdeaFor(r)} busy={busy} />
                ))}
             </div>
          )}

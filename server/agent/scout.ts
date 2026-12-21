@@ -14,6 +14,8 @@ export const ScoutRequest = z.object({
    links: z.array(z.string().trim().url().max(500)).max(10).default([]),
    /** Instagram accounts to look at (the free tier has no keyword search for reels). */
    instagramHandles: z.array(z.string().trim().min(1).max(60)).max(5).default([]),
+   /** Analyze one reference already in the inbox (kept from the daily radar without analysis). Set by the server route only. */
+   analyzeId: z.string().min(1).max(64).optional(),
 });
 export type ScoutRequest = z.infer<typeof ScoutRequest>;
 
@@ -74,6 +76,19 @@ export function scoutTools(deps: { client: SocialClient; scout: ScoutRepo; runId
    const seen = new Map<string, Seen>();
    const known = scout.knownUrls();
    const stats = { calls: 0, recorded: 0, flagged: 0 };
+   // analyze mode: the stored observation counts as seen, so even an Instagram reel (no free single-video read) can be analyzed
+   const target = request.analyzeId ? scout.get(request.analyzeId) : undefined;
+   if (request.analyzeId && !target) throw new Error('분석할 레퍼런스를 찾지 못했습니다');
+   if (target) {
+      known.delete(target.url);
+      seen.set(target.url, {
+         video: { url: target.url, platform: target.platform, title: target.title, creator: target.creator, creatorId: '', publishedAt: target.publishedAt, durationSec: target.durationSec, thumbnailUrl: target.thumbnailUrl, metrics: target.metrics },
+         observedAt: target.observedAt,
+         provenance: target.provenance,
+         transcriptExcerpt: target.transcriptExcerpt,
+         comments: target.comments,
+      });
+   }
    const maxCalls = maxCallsFor(request.count);
 
    const call = async (endpoint: FreeEndpoint, input: Record<string, unknown>) => {
@@ -224,6 +239,13 @@ export function scoutTools(deps: { client: SocialClient; scout: ScoutRepo; runId
             if (!s) throw new Error('이번 실행에서 도구로 본 영상만 기록할 수 있습니다. 먼저 search_videos나 video_details로 확인하세요');
             const analysis = Analysis.safeParse(args.analysis);
             if (!analysis.success) throw new Error(`analysis 형식 오류: ${analysis.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ').slice(0, 400)}`);
+            if (target) {
+               if (s.video.url !== target.url) throw new Error('이번 실행은 지정된 영상 하나만 분석합니다. 그 영상의 url로 기록하세요');
+               const filled = scout.fillAnalysis(target.id, { runId: deps.runId, jobId: deps.jobId, video: s.video, observedAt: s.observedAt, lane: args.lane as 'trend' | 'original' | 'experimental', analysis: analysis.data, transcriptExcerpt: s.transcriptExcerpt, comments: s.comments });
+               if (!filled) return '이미 분석된 레퍼런스입니다.';
+               stats.recorded += 1;
+               return '분석을 기록했습니다 (1/1).';
+            }
             const saved = scout.record({
                runId: deps.runId,
                jobId: deps.jobId,
@@ -260,7 +282,16 @@ export function scoutTools(deps: { client: SocialClient; scout: ScoutRepo; runId
    return { tools, stats };
 }
 
-export function scoutPrompt(r: ScoutRequest) {
+export function scoutPrompt(r: ScoutRequest, target?: { url: string; title: string; platform: string }) {
+   if (target)
+      return [
+         `분석할 영상 하나: ${target.url}`,
+         `플랫폼: ${target.platform}`,
+         `제목: ${target.title || '(없음)'}`,
+         '기록할 개수: 1',
+         '이 영상은 이미 받은편지함에 관찰값으로 들어 있다(새로 찾지 않는다, search_videos는 쓰지 않는다).',
+         '대본·댓글을 읽고, 가능하면 creator_videos로 크리에이터의 다른 영상과 비교한 뒤 record_reference로 이 url 하나만 분석을 기록해 줘.',
+      ].join('\n');
    const lines = [`주제: ${r.topic}`, `플랫폼: ${r.platforms.join(', ')}`, `기록할 개수: ${r.count}`];
    if (r.instagramHandles.length) lines.push(`살펴볼 Instagram 계정: ${r.instagramHandles.join(', ')}`);
    else if (r.platforms.includes('instagram')) lines.push('Instagram 계정이 주어지지 않았다. Instagram은 계정 단위로만 볼 수 있으니 건너뛴다.');

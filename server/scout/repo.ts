@@ -118,6 +118,17 @@ export function createScoutRepo(db: Db) {
             ).changes;
          return changes ? get(id)! : null;
       },
+      /** Fills the analysis of a reference that has none yet (one kept from the daily radar). Observed values are refreshed. */
+      fillAnalysis(id: string, input: { runId: string; jobId: string; video: ObservedVideo; observedAt: string; lane: ScoutLane; analysis: ScoutAnalysis; transcriptExcerpt: string | null; comments: ObservedComment[] | null }) {
+         const changes = db
+            .prepare(
+               `update scout_references set run_id = ?, job_id = ?, lane = ?, analysis = ?, metrics = ?, observed_at = ?,
+                  transcript_excerpt = coalesce(?, transcript_excerpt), comments = coalesce(?, comments)
+                where id = ? and analysis = '{}'`
+            )
+            .run(input.runId, input.jobId, input.lane, JSON.stringify(input.analysis), JSON.stringify(input.video.metrics), input.observedAt, input.transcriptExcerpt, input.comments ? JSON.stringify(input.comments) : null, id).changes;
+         return changes ? get(id)! : null;
+      },
       /** A video the owner picked from the daily radar: kept as observed, no lane and no analysis yet. */
       addFromDaily(input: { jobId: string | null; topic: string; video: ObservedVideo; observedAt: string; provenance: string }) {
          const id = randomUUID();

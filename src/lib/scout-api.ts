@@ -39,6 +39,8 @@ export const scoutApi = {
    link: (id: string, ideaId: string) => request<{ reference: ScoutReference; source: Source }>('POST', `/api/scout/references/${id}/link`, { ideaId }),
    newIdea: (id: string, input: ScoutNewIdea) => request<{ reference: ScoutReference; idea: Idea }>('POST', `/api/scout/references/${id}/new-idea`, input),
    discard: (id: string) => request<{ reference: ScoutReference }>('POST', `/api/scout/references/${id}/discard`, {}),
+   /** Runs the scout on this one reference (no analysis yet). */
+   analyze: (id: string) => request<JobDetail>('POST', `/api/scout/references/${id}/analyze`, {}),
 };
 
 /** Daily radar (free approximation of what is moving today). Mirrors server/radar/daily.ts and server/routes/radar.ts. */

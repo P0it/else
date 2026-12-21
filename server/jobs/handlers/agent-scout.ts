@@ -27,7 +27,8 @@ export function agentScoutHandler(deps: Deps): JobHandler {
       const { tools, stats } = scoutTools({ client: deps.client, scout: deps.scout, runId, jobId, request, signal: runSignal, log });
       let result: AgentRunResult | undefined;
       try {
-         result = await deps.runner({ agent: scoutAgent, prompt: scoutPrompt(request), tools, signal: runSignal, log });
+         const target = request.analyzeId ? deps.scout.get(request.analyzeId) : undefined;
+         result = await deps.runner({ agent: scoutAgent, prompt: scoutPrompt(request, target), tools, signal: runSignal, log });
       } catch (e) {
          const msg = limit.signal.aborted && !signal.aborted ? '실행 시간 한도(15분)를 넘겨 중단했습니다' : (e as Error).message;
          deps.agents.finishRun(runId, result ?? {}, msg);
@@ -38,7 +39,7 @@ export function agentScoutHandler(deps: Deps): JobHandler {
       }
       log('info', `Monid 무료 호출 ${stats.calls}회 — 기록 ${stats.recorded}개, 직접 확인 필요 ${stats.flagged}개`);
       if (!stats.recorded && !stats.flagged) {
-         const msg = '에이전트가 레퍼런스를 하나도 기록하지 않았습니다';
+         const msg = request.analyzeId ? '에이전트가 분석을 기록하지 않았습니다' : '에이전트가 레퍼런스를 하나도 기록하지 않았습니다';
          deps.agents.finishRun(runId, result, msg);
          throw new Error(msg);
       }
