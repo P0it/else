@@ -34,7 +34,7 @@ export function NewProjectDialog({ open, onOpenChange, defaultMode = 'idea' }: {
          <DialogContent>
             <DialogHeader>
                <DialogTitle>새 프로젝트</DialogTitle>
-               <DialogDescription>제목과 시작 방식을 정하면 브리프부터 작성합니다.</DialogDescription>
+               <DialogDescription>제목과 시작 방식을 고르세요.</DialogDescription>
             </DialogHeader>
             <form
                className="flex flex-col gap-3"

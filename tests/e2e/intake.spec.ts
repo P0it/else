@@ -23,7 +23,7 @@ test('a footage project opens in edit, and an uploaded video becomes the first c
 
    await expect(page).toHaveURL(/\/projects\/[^/]+\/edit$/);
    await expect(page.getByRole('heading', { name: '클립이 없습니다' })).toBeVisible();
-   await page.getByRole('button', { name: '클립 추가' }).last().click();
+   await page.getByRole('button', { name: '클립 추가' }).click();
    const source = page.getByRole('dialog', { name: '클립 추가' });
    await expect(source.getByRole('button', { name: '파일 올리기' })).toBeVisible();
    expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);

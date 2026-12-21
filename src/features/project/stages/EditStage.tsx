@@ -104,7 +104,7 @@ function SourceDialog({
             </DialogHeader>
             <div className="flex flex-col gap-2">
                <div className={cn('flex items-center gap-2 rounded-card border border-dashed px-3 py-2', drop.over ? 'border-border-strong bg-surface-hover' : 'border-border-subtle')}>
-                  <UploadButton onFiles={(files) => void uploader.upload(files)} disabled={uploader.busy} />
+                  <UploadButton variant={usable.length === 0 ? 'default' : 'secondary'} onFiles={(files) => void uploader.upload(files)} disabled={uploader.busy} />
                   <span className="text-meta text-text-muted">또는 영상·사진 파일을 여기로 끌어다 놓으세요</span>
                </div>
                <UploadStatus state={uploader.state} error={uploader.error} />
@@ -118,13 +118,13 @@ function SourceDialog({
                         <button
                            type="button"
                            onClick={() => onPick(a)}
-                           aria-label={`${a.name} 추가`}
                            className="flex w-full min-w-0 flex-col gap-1 rounded-card border border-border-subtle p-1.5 text-left outline-none hover:bg-surface-hover focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                            <MediaThumb src={a.hasThumb ? assetThumbUrl(a.id) : undefined} ratio="16/9" alt="" fit="contain" kind={a.kind} duration={formatDuration(a.durationSec)} />
                            <span className="text-meta truncate" title={a.name}>
                               {a.name}
                            </span>
+                           <span className="sr-only"> 추가</span>
                            {linked.has(a.id) && <span className="text-meta text-text-muted">이 프로젝트</span>}
                         </button>
                      </li>
@@ -413,10 +413,12 @@ export function EditStage({ project }: { project: Project }) {
                      <Clapperboard aria-hidden />
                      샷 순서로 채우기
                   </Button>
-                  <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
-                     <Plus aria-hidden />
-                     클립 추가
-                  </Button>
+                  {clips.length > 0 && (
+                     <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
+                        <Plus aria-hidden />
+                        클립 추가
+                     </Button>
+                  )}
                   <Button size="xs" disabled={!dirty || clips.length === 0 || hasProblems || save.isPending} onClick={() => save.mutate()}>
                      <Save aria-hidden />
                      버전 저장
