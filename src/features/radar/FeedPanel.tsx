@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ExternalLink, Loader2, Plus, RefreshCw, SlidersHorizontal, TrendingUp, X } from 'lucide-react';
+import { CalendarDays, Eye, EyeOff, ExternalLink, Loader2, Plus, RefreshCw, SlidersHorizontal, TrendingUp, X } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -8,19 +8,44 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { StatusChip } from '@/patterns/StatusChip';
 import { jobStatusChip } from '@/patterns/JobRow';
-import { PostCard, VideoCard } from '@/features/radar/DailyFeed';
+import { compact, isVertical, PostCard, VideoCard } from '@/features/radar/DailyFeed';
 import { EmptyState } from '@/patterns/EmptyState';
 import { ServerError } from '@/patterns/ServerError';
 import { api, ApiError, type Job } from '@/lib/api';
-import { radarApi, type DailyItem, type DailyPlatform, type WatchItem } from '@/lib/scout-api';
+import { radarApi, type DailyItem, type DailyOrigin, type DailyPlatform, type DailyTrend, type WatchItem } from '@/lib/scout-api';
 import { cn } from '@/lib/cn';
 
-const PLATFORM_ORDER: { value: DailyPlatform; label: string; how: string }[] = [
-   { value: 'tiktok', label: 'TikTok', how: '주제·키워드 · 최근 24시간 · 좋아요 많은 순' },
-   { value: 'youtube', label: 'YouTube', how: '주제·키워드 · 최근 7일 안에 올라온 것만 (무료 검색은 기간·정렬 없음)' },
-   { value: 'instagram', label: 'Instagram', how: '지켜보는 계정 · 최근 3일' },
-   { value: 'x', label: 'X', how: '키워드 · 최근 이틀 · Google 경유라 일부만 보임' },
+const PLATFORMS: { value: DailyPlatform; label: string }[] = [
+   { value: 'tiktok', label: 'TikTok' },
+   { value: 'youtube', label: 'YouTube' },
+   { value: 'instagram', label: 'Instagram' },
+   { value: 'x', label: 'X' },
 ];
+/** Below this many views (or unknown) a video is hidden by default: a topic being searched does not make every match popular. */
+export const MIN_VIEWS = 5000;
+const viewsOf = (i: DailyItem) => i.metrics.find((m) => m.label === '조회수')?.value ?? null;
+const isLow = (i: DailyItem) => i.platform !== 'x' && (viewsOf(i) ?? 0) < MIN_VIEWS;
+const byViews = (a: DailyItem, b: DailyItem) => (viewsOf(b) ?? -1) - (viewsOf(a) ?? -1);
+
+type Group = { key: string; title: string; origin: DailyOrigin; trend?: DailyTrend; items: DailyItem[] };
+/** One section per search term: today's topics in Google's order, then the owner's keywords and accounts. Most viewed first. */
+function groupsOf(trends: DailyTrend[], items: DailyItem[]): Group[] {
+   const out: Group[] = trends.map((t) => ({ key: `trend:${t.topic}`, title: t.topic, origin: 'trend', trend: t, items: [] }));
+   const byKey = new Map(out.map((g) => [g.key, g]));
+   for (const i of items) {
+      const key = `${i.origin}:${i.source}`;
+      let g = byKey.get(key);
+      if (!g) {
+         g = { key, title: i.source, origin: i.origin, items: [] };
+         byKey.set(key, g);
+         out.push(g);
+      }
+      g.items.push(i);
+   }
+   return out.filter((g) => g.items.length).map((g) => ({ ...g, items: [...g.items].sort(byViews) }));
+}
+const ORIGIN_LABEL: Record<DailyOrigin, string> = { trend: '오늘의 검색어', keyword: '내 키워드', account: '지켜보는 계정' };
+
 const ACTIVE = ['queued', 'running'];
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
@@ -112,9 +137,65 @@ function WatchDialog({ open, onOpenChange, watch }: { open: boolean; onOpenChang
    );
 }
 
+function GroupSection({ group, index }: { group: Group; index: number }) {
+   const id = `feed-group-${index}`;
+   const vertical = group.items.filter((i) => i.platform !== 'x' && isVertical(i));
+   const wide = group.items.filter((i) => i.platform !== 'x' && !isVertical(i));
+   const posts = group.items.filter((i) => i.platform === 'x');
+   const t = group.trend;
+   return (
+      <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
+         <header className="flex flex-col gap-1 border-b border-border-subtle pb-2">
+            <h2 id={id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+               <span className="text-body-lg font-medium text-text-primary">{group.title}</span>{' '}
+               <span className="text-meta text-text-muted">
+                  {ORIGIN_LABEL[group.origin]}
+                  {t?.traffic ? ` · Google 검색 ${t.traffic}` : ''} · {group.items.length}개
+               </span>
+            </h2>
+            {t && t.news.length > 0 && (
+               <ul aria-label={`${group.title} 관련 뉴스`} className="flex flex-col gap-0.5">
+                  {t.news.slice(0, 2).map((n) => (
+                     <li key={n.url} className="text-meta min-w-0 truncate">
+                        <a href={n.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 text-text-secondary hover:underline">
+                           <ExternalLink className="size-3 shrink-0" aria-hidden />
+                           <span className="truncate">{n.title}</span>
+                           {n.source && <span className="shrink-0 text-text-muted">· {n.source}</span>}
+                        </a>
+                     </li>
+                  ))}
+               </ul>
+            )}
+         </header>
+         {vertical.length > 0 && (
+            <ul aria-label={`${group.title} 세로 영상`} className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-9">
+               {vertical.map((i) => (
+                  <VideoCard key={i.id} item={i} />
+               ))}
+            </ul>
+         )}
+         {wide.length > 0 && (
+            <ul aria-label={`${group.title} 가로 영상`} className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+               {wide.map((i) => (
+                  <VideoCard key={i.id} item={i} />
+               ))}
+            </ul>
+         )}
+         {posts.length > 0 && (
+            <ul aria-label={`${group.title} X 글`} className="max-w-xl rounded-card border border-border-subtle">
+               {posts.map((i) => (
+                  <PostCard key={i.id} item={i} />
+               ))}
+            </ul>
+         )}
+      </section>
+   );
+}
+
 /**
  * Radar feed (the page's first tab): today's topics from Google Trends searched for recent, high-reaction videos,
  * plus the owner's keywords and accounts. Pulled once a day while the app runs, free (no agent, no paid call).
+ * Grouped by search term so it is clear why each video is here; low-reaction matches are hidden by default.
  */
 export function FeedPanel() {
    const qc = useQueryClient();
@@ -123,6 +204,8 @@ export function FeedPanel() {
    const busy = !!job.data && ACTIVE.includes(job.data.status);
    const [day, setDay] = useState<string | undefined>(undefined);
    const [filter, setFilter] = useState<FeedFilter>({ kind: 'all' });
+   const [platform, setPlatform] = useState<DailyPlatform | 'all'>('all');
+   const [showLow, setShowLow] = useState(false);
    const [editing, setEditing] = useState(false);
    const dailyQ = useQuery({ queryKey: ['radar', 'daily', day ?? 'today'], queryFn: () => radarApi.daily(day), refetchInterval: busy ? 2000 : false });
    const jobKey = job.data ? `${job.data.id}:${job.data.status}` : null;
@@ -135,9 +218,13 @@ export function FeedPanel() {
    const data = dailyQ.data;
    const trends = data?.trends ?? [];
    const all = data?.items ?? [];
-   const items = all.filter((i) => matches(filter, i));
+   const reacting = showLow ? all : all.filter((i) => !isLow(i));
+   const lowCount = all.length - all.filter((i) => !isLow(i)).length;
+   const inTopic = reacting.filter((i) => matches(filter, i));
+   const items = inTopic.filter((i) => platform === 'all' || i.platform === platform);
+   const groups = groupsOf(filter.kind === 'topic' ? trends.filter((t) => t.topic === filter.topic) : filter.kind === 'mine' ? [] : trends, items);
    const hasMine = all.some((i) => i.origin !== 'trend');
-   const topic = filter.kind === 'topic' ? trends.find((t) => t.topic === filter.topic) : undefined;
+   const countIn = (f: FeedFilter) => reacting.filter((i) => matches(f, i) && (platform === 'all' || i.platform === platform)).length;
    const out = job.data?.output as { added?: number; calls?: number; failed?: number; topics?: number; trendError?: string | null } | null | undefined;
    const dayOptions = data ? [...new Map([[data.today, 0], ...data.days.map((d) => [d.day, d.count] as const)]).entries()].sort((a, b) => b[0].localeCompare(a[0])) : [];
 
@@ -192,49 +279,61 @@ export function FeedPanel() {
             </div>
          </div>
 
-         {(trends.length > 0 || hasMine) && (
-            <section aria-labelledby="feed-topics" className="flex flex-col gap-2">
-               <h2 id="feed-topics" className="text-meta flex items-center gap-1.5 font-medium text-text-secondary">
-                  <TrendingUp className="size-3.5" aria-hidden />
-                  오늘의 주제 <span className="font-normal text-text-muted">— Google 트렌드에서 오늘 많이 검색된 것</span>
-               </h2>
-               <div role="group" aria-label="피드 필터" className="flex flex-wrap gap-1.5">
-                  <Chip pressed={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}>
-                     전체 {all.length}
-                  </Chip>
-                  {trends.map((t) => (
-                     <Chip key={t.id} pressed={filter.kind === 'topic' && filter.topic === t.topic} onClick={() => setFilter({ kind: 'topic', topic: t.topic })}>
-                        {t.topic}
-                        {t.traffic && <span className="text-text-muted">{t.traffic}</span>}
+         {all.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-card border border-border-subtle p-3">
+               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="text-meta flex w-14 shrink-0 items-center gap-1 font-medium text-text-secondary">
+                     <TrendingUp className="size-3.5" aria-hidden />
+                     검색어
+                  </span>
+                  <div role="group" aria-label="검색어 필터" className="flex flex-wrap gap-1.5">
+                     <Chip pressed={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })}>
+                        전체 {countIn({ kind: 'all' })}
                      </Chip>
-                  ))}
-                  {hasMine && (
-                     <Chip pressed={filter.kind === 'mine'} onClick={() => setFilter({ kind: 'mine' })}>
-                        내 관심사
+                     {trends.map((t) => (
+                        <Chip key={t.id} pressed={filter.kind === 'topic' && filter.topic === t.topic} onClick={() => setFilter({ kind: 'topic', topic: t.topic })}>
+                           {t.topic}
+                           <span className="text-text-muted">{countIn({ kind: 'topic', topic: t.topic })}</span>
+                        </Chip>
+                     ))}
+                     {hasMine && (
+                        <Chip pressed={filter.kind === 'mine'} onClick={() => setFilter({ kind: 'mine' })}>
+                           내 관심사 <span className="text-text-muted">{countIn({ kind: 'mine' })}</span>
+                        </Chip>
+                     )}
+                  </div>
+               </div>
+               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="text-meta w-14 shrink-0 font-medium text-text-secondary">플랫폼</span>
+                  <div role="group" aria-label="플랫폼 필터" className="flex flex-wrap gap-1.5">
+                     <Chip pressed={platform === 'all'} onClick={() => setPlatform('all')}>
+                        전체
                      </Chip>
+                     {PLATFORMS.map((p) => {
+                        const n = inTopic.filter((i) => i.platform === p.value).length;
+                        if (!n && platform !== p.value) return null;
+                        return (
+                           <Chip key={p.value} pressed={platform === p.value} onClick={() => setPlatform(p.value)}>
+                              {p.label} <span className="text-text-muted">{n}</span>
+                           </Chip>
+                        );
+                     })}
+                  </div>
+                  {lowCount > 0 && (
+                     <Button size="xs" variant="ghost" aria-pressed={showLow} onClick={() => setShowLow((v) => !v)} className="ml-auto text-text-secondary">
+                        {showLow ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                        {showLow ? `반응 적은 영상 숨기기` : `반응 적은 영상 ${lowCount}개 보기`}
+                     </Button>
                   )}
                </div>
-               {topic && topic.news.length > 0 && (
-                  <ul aria-label={`${topic.topic} 관련 뉴스`} className="flex flex-col gap-0.5">
-                     {topic.news.map((n) => (
-                        <li key={n.url} className="text-meta min-w-0 truncate">
-                           <a href={n.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 text-text-secondary hover:underline">
-                              <ExternalLink className="size-3 shrink-0" aria-hidden />
-                              <span className="truncate">{n.title}</span>
-                              {n.source && <span className="shrink-0 text-text-muted">· {n.source}</span>}
-                           </a>
-                        </li>
-                     ))}
-                  </ul>
-               )}
-            </section>
+            </div>
          )}
 
          {dailyQ.isError ? (
             <ServerError error={dailyQ.error} onRetry={() => dailyQ.refetch()} />
          ) : dailyQ.isPending ? null : all.length === 0 ? (
             busy ? (
-               <EmptyState icon={Loader2} title="오늘의 피드를 가져오는 중입니다" description="오늘 많이 검색된 주제와 내 관심사로 최근 영상을 무료로 찾습니다. 1~2분 걸립니다." />
+               <EmptyState icon={Loader2} title="오늘의 피드를 가져오는 중입니다" description="오늘 많이 검색된 주제와 내 관심사로 최근 영상을 무료로 찾습니다. 몇 분 걸립니다." />
             ) : (
                <EmptyState
                   icon={CalendarDays}
@@ -248,39 +347,27 @@ export function FeedPanel() {
                   }
                />
             )
-         ) : items.length === 0 ? (
-            <EmptyState icon={CalendarDays} title="이 주제로 찾은 영상이 없습니다" description="최근에 올라온 영상이 없거나 검색 결과가 비었습니다. 다른 주제를 골라 보세요." />
+         ) : groups.length === 0 ? (
+            <EmptyState
+               icon={CalendarDays}
+               title="조건에 맞는 영상이 없습니다"
+               description={showLow ? '다른 검색어나 플랫폼을 골라 보세요.' : `조회수 ${compact(MIN_VIEWS)} 이상인 영상이 없습니다. 반응 적은 영상까지 보거나 다른 검색어를 골라 보세요.`}
+               action={
+                  !showLow && lowCount > 0 ? (
+                     <Button size="sm" variant="secondary" onClick={() => setShowLow(true)}>
+                        <Eye aria-hidden />
+                        반응 적은 영상 보기
+                     </Button>
+                  ) : undefined
+               }
+            />
          ) : (
-            <div className="flex flex-col gap-6">
-               {PLATFORM_ORDER.map((p) => {
-                  const list = items.filter((i) => i.platform === p.value);
-                  if (!list.length) return null;
-                  return (
-                     <section key={p.value} aria-labelledby={`daily-${p.value}`} className="flex min-w-0 flex-col gap-3">
-                        <header>
-                           <h2 id={`daily-${p.value}`} className="text-body-lg font-medium">
-                              {p.label} <span className="text-meta text-text-muted">{list.length}개</span>
-                           </h2>
-                           <p className="text-meta text-text-muted">{p.how}</p>
-                        </header>
-                        {p.value === 'x' ? (
-                           <ul className="max-w-xl rounded-card border border-border-subtle">
-                              {list.map((i) => (
-                                 <PostCard key={i.id} item={i} />
-                              ))}
-                           </ul>
-                        ) : (
-                           <ul className={p.value === 'youtube' ? 'grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6' : 'grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-9'}>
-                              {list.map((i) => (
-                                 <VideoCard key={i.id} item={i} />
-                              ))}
-                           </ul>
-                        )}
-                     </section>
-                  );
-               })}
+            <div className="flex flex-col gap-8">
+               {groups.map((g, i) => (
+                  <GroupSection key={g.key} group={g} index={i} />
+               ))}
                <p className="text-meta text-text-muted">
-                  무료 근사입니다. 플랫폼의 공식 인기 순위가 아니라, 오늘 많이 검색된 주제와 내 관심사로 최근에 올라와 반응이 큰 영상을 찾은 것입니다(Google 트렌드 RSS → Monid 무료 검색).
+                  무료 근사입니다. 플랫폼의 공식 인기 순위가 아니라, Google에서 오늘 많이 검색된 단어와 내 관심사로 최근 영상을 검색한 결과입니다. TikTok은 최근 24시간·좋아요 순, YouTube는 최근 7일 안에 올라온 것만, X는 최근 이틀입니다. 조회수 {compact(MIN_VIEWS)} 미만이거나 조회수를 알 수 없는 영상은 기본으로 숨깁니다.
                </p>
             </div>
          )}

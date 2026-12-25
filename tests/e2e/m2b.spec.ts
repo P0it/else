@@ -61,17 +61,25 @@ test('removing from the library keeps the original byte-for-byte', async ({ page
 });
 
 test('the import is recorded as a real job with a summary', async ({ page, request }) => {
-   // Other specs import too (in parallel workers): find this spec's job (2 imported + 1 duplicate) among the import rows.
-   const jobs = ((await (await request.get('/api/jobs?limit=100')).json()).jobs as { type: string; output: { imported?: number; duplicates?: number } | null }[]).filter(
-      (j) => j.type === 'assets.import'
-   );
-   const index = jobs.findIndex((j) => j.output?.imported === 2 && j.output?.duplicates === 1);
-   expect(index).toBeGreaterThanOrEqual(0);
+   // Other specs import too (in parallel workers), and new rows can appear while this runs: find this spec's job
+   // (2 imported + 1 duplicate) by its result, then open rows until the inspector shows that job's id.
+   const jobs = (await (await request.get('/api/jobs?limit=100')).json()).jobs as { id: string; type: string; output: { imported?: number; duplicates?: number } | null }[];
+   const target = jobs.find((j) => j.type === 'assets.import' && j.output?.imported === 2 && j.output?.duplicates === 1);
+   expect(target).toBeTruthy();
    await open(page, '/jobs');
-   const row = page.getByRole('button', { name: /에셋 가져오기/ }).nth(index);
-   await expect(row).toContainText('성공');
-   await row.click();
-   await expect(page.locator('[data-slot="inspector"]')).toContainText(/요약: 가져옴 2, 중복 1/);
+   const rows = page.getByRole('button', { name: /에셋 가져오기/ });
+   const inspector = page.locator('[data-slot="inspector"]');
+   let found = false;
+   for (let i = 0; i < (await rows.count()) && !found; i++) {
+      await rows.nth(i).click();
+      found = await inspector
+         .getByText(target!.id.slice(0, 8))
+         .waitFor({ timeout: 1000 })
+         .then(() => true, () => false);
+   }
+   expect(found).toBe(true);
+   await expect(inspector).toContainText('성공');
+   await expect(inspector).toContainText(/요약: 가져옴 2, 중복 1/);
 });
 
 test('axe: library with real assets', async ({ page }) => {

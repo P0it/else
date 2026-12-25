@@ -27,6 +27,10 @@ export function ago(iso: string | null) {
    return `${Math.round(min / 60 / 24)}일 전`;
 }
 
+/** TikTok, Instagram and YouTube Shorts (or anything up to a minute) are vertical; other YouTube videos are 16:9. */
+export const isVertical = (item: DailyItem) => item.platform !== 'youtube' || item.url.includes('/shorts/') || (item.durationSec !== null && item.durationSec <= 60);
+const PLATFORM_LABEL: Record<DailyItem['platform'], string> = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram', x: 'X' };
+
 const duration = (s: number | null) => (s === null ? null : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
 
 function Thumb({ item, className }: { item: DailyItem; className: string }) {
@@ -74,14 +78,15 @@ function KeepButton({ item }: { item: DailyItem }) {
 /** TikTok / Instagram / YouTube card: thumbnail first, numbers on top of it, like the platform's own grid. */
 export function VideoCard({ item }: { item: DailyItem }) {
    const [making, setMaking] = useState(false);
-   const vertical = item.platform !== 'youtube';
+   const vertical = isVertical(item);
    const views = metric(item, '조회수');
    const len = duration(item.durationSec);
    return (
-      <li className="flex min-w-0 flex-col gap-1">
+      <li className="relative flex min-w-0 flex-col gap-1">
          <a href={item.url} target="_blank" rel="noopener noreferrer" className="group relative block">
             <span className="sr-only">{`${item.title || item.creator} — 새 창에서 열기, 조회수`}</span>
             <Thumb item={item} className={vertical ? 'aspect-[9/16]' : 'aspect-video'} />
+            <span className="text-meta absolute top-1.5 left-1.5 rounded-md bg-overlay px-1.5 py-0.5 font-medium text-text-primary">{PLATFORM_LABEL[item.platform]}</span>
             <span className="text-meta absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-overlay px-1.5 py-0.5 font-medium text-text-primary">
                <Play className="size-3 fill-current" aria-hidden />
                {compact(views)}
@@ -122,7 +127,7 @@ export function VideoCard({ item }: { item: DailyItem }) {
 export function PostCard({ item }: { item: DailyItem }) {
    const name = item.creatorName || item.creator || '알 수 없음';
    return (
-      <li className="border-b border-border-subtle last:border-b-0">
+      <li className="relative border-b border-border-subtle last:border-b-0">
          <article aria-label={`${name}의 글`} className="flex gap-2.5 px-3 py-2.5 hover:bg-surface-hover">
             <span aria-hidden className="text-body-lg flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-selected font-medium text-text-secondary">
                {name.slice(0, 1).toUpperCase()}

@@ -88,24 +88,41 @@ const FEED = {
       { id: 't1', rank: 1, topic: '첫눈', traffic: '2000+', pictureUrl: null, news: [{ title: '서울 첫눈', url: 'https://news.example/1', source: '뉴스' }], observedAt: now, provenance: 'google-trends:rss:KR' },
       { id: 't2', rank: 2, topic: '연말 선물', traffic: null, pictureUrl: null, news: [], observedAt: now, provenance: 'google-trends:rss:KR' },
    ],
-   items: [item(1), item(2, { source: '연말 선물' }), item(3, { platform: 'youtube', url: 'https://www.youtube.com/watch?v=abcdefghijk', origin: 'keyword', source: '철학' })],
-   days: [{ day: '2026-12-25', count: 3 }],
+   items: [
+      item(1),
+      item(2, { source: '연말 선물' }),
+      item(3, { platform: 'youtube', url: 'https://www.youtube.com/watch?v=abcdefghijk', durationSec: 300, origin: 'keyword', source: '철학' }),
+      item(4, { title: '조회수 적은 영상', metrics: [{ label: '조회수', value: 120, unit: '회' }] }),
+   ],
+   days: [{ day: '2026-12-25', count: 4 }],
 };
 const FEED_API = { ...EMPTY_API, 'GET /api/radar/watch': { watch: [] }, 'GET /api/radar/daily': FEED };
 
-it('the radar opens on the feed: today\'s topics filter the videos', async () => {
+it('the radar opens on the feed, grouped by search term, with topic and platform chips', async () => {
    fakeApi(FEED_API);
    renderScreen(<RadarPage />, { path: '/radar', at: '/radar' });
-   const filters = await screen.findByRole('group', { name: '피드 필터' });
+   const topics = await screen.findByRole('group', { name: '검색어 필터' });
+   const platforms = screen.getByRole('group', { name: '플랫폼 필터' });
    expect(screen.getByRole('tab', { name: '피드', selected: true })).toBeInTheDocument();
    expect(screen.queryByRole('tab', { name: '근거' })).toBeNull();
+   // one section per search term, saying why the videos are there
+   expect(screen.getByRole('region', { name: /^첫눈\s*오늘의 검색어 · Google 검색 2000\+ · 1개/ })).toBeInTheDocument();
+   expect(screen.getByRole('region', { name: /^철학\s*내 키워드/ })).toBeInTheDocument();
    expect(screen.getAllByRole('button', { name: /이걸로 만들기/ })).toHaveLength(3);
-   fireEvent.click(within(filters).getByRole('button', { name: /첫눈/ }));
+   // low-reaction videos are hidden until asked for
+   expect(screen.queryByText('조회수 적은 영상')).toBeNull();
+   fireEvent.click(screen.getByRole('button', { name: '반응 적은 영상 1개 보기' }));
+   expect(screen.getAllByRole('button', { name: /이걸로 만들기/ })).toHaveLength(4);
+   fireEvent.click(screen.getByRole('button', { name: '반응 적은 영상 숨기기' }));
+
+   fireEvent.click(within(topics).getByRole('button', { name: /^첫눈/ }));
    expect(screen.getAllByRole('button', { name: /이걸로 만들기/ })).toHaveLength(1);
    expect(screen.getByRole('link', { name: /서울 첫눈/ })).toHaveAttribute('href', 'https://news.example/1');
-   fireEvent.click(within(filters).getByRole('button', { name: '내 관심사' }));
-   expect(screen.getByRole('region', { name: /^YouTube/ })).toBeInTheDocument();
-   expect(screen.queryByRole('region', { name: /^TikTok/ })).toBeNull();
+   fireEvent.click(within(topics).getByRole('button', { name: /^전체/ }));
+   fireEvent.click(within(platforms).getByRole('button', { name: /^YouTube/ }));
+   expect(screen.getAllByRole('button', { name: /이걸로 만들기/ })).toHaveLength(1);
+   expect(screen.getByRole('region', { name: /^철학/ })).toBeInTheDocument();
+   expect(screen.queryByRole('region', { name: /^첫눈/ })).toBeNull();
 });
 
 it('"이걸로 만들기" sends the chosen way of making it', async () => {

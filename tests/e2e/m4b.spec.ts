@@ -55,13 +55,16 @@ test('daily radar: add a keyword and an account, pull today, keep a video in the
 
    await page.getByRole('button', { name: '지금 가져오기' }).first().click();
    await expect(page.getByText(/마지막 가져오기 — 새 항목 4개/)).toBeVisible({ timeout: 15000 });
-   // only what my keyword and account found (today's topics are in the feed too)
-   await page.getByRole('group', { name: '피드 필터' }).getByRole('button', { name: '내 관심사' }).click();
-   for (const name of ['TikTok', 'YouTube', 'Instagram', 'X']) await expect(page.getByRole('region', { name: new RegExp(`^${name}`) })).toBeVisible();
+   // only what my keyword and account found (today's topics are in the feed too), one section per search term
+   await page.getByRole('group', { name: '검색어 필터' }).getByRole('button', { name: /^내 관심사/ }).click();
+   const mine = page.getByRole('region', { name: /^오늘 철학 내 키워드/ });
+   await expect(mine).toBeVisible();
+   await expect(page.getByRole('region', { name: /^@demo_ig 지켜보는 계정/ })).toBeVisible();
+   for (const name of ['TikTok', 'YouTube', 'Instagram', 'X']) await expect(page.getByRole('group', { name: '플랫폼 필터' }).getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
    await expect(page.getByText('[데모] 오래된 영상')).toHaveCount(0);
-   await expect(page.getByRole('region', { name: /^X/ }).getByRole('button', { name: /받은편지함에 담기/ })).toHaveCount(0);
+   await expect(mine.getByRole('list', { name: /X 글$/ }).getByRole('button', { name: /받은편지함에 담기/ })).toHaveCount(0);
    // feed look: local thumbnails load; X shows as a post with name, handle and reactions
-   const thumb = page.getByRole('region', { name: /^TikTok/ }).locator('img').first();
+   const thumb = mine.getByRole('list', { name: /세로 영상$/ }).locator('img').first();
    await expect(thumb).toBeVisible();
    expect(await thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
    const post = page.getByRole('article', { name: '데모 계정의 글' });
@@ -71,7 +74,7 @@ test('daily radar: add a keyword and an account, pull today, keep a video in the
    const axe = await new AxeBuilder({ page }).include('main').analyze();
    expect(axe.violations).toEqual([]);
 
-   const tiktok = page.getByRole('region', { name: /^TikTok/ });
+   const tiktok = mine.getByRole('list', { name: /세로 영상$/ });
    await tiktok.getByRole('button', { name: /받은편지함에 담기/ }).click();
    await expect(tiktok.getByText('받은편지함에 있음')).toBeVisible();
    await page.getByRole('tab', { name: '담은 영상' }).click();
@@ -86,13 +89,15 @@ test('daily radar: add a keyword and an account, pull today, keep a video in the
 test('the radar opens on today\'s topics; "이걸로 만들기" makes a project with the video as its template', async ({ page, request }) => {
    await open(page, '/radar');
    // the app pulled today's demo topics at start, with nothing typed or watched
-   const filters = page.getByRole('group', { name: '피드 필터' });
+   const filters = page.getByRole('group', { name: '검색어 필터' });
    await expect(filters.getByRole('button', { name: /\[데모\] 오늘 첫눈/ })).toBeVisible({ timeout: 15000 });
    await filters.getByRole('button', { name: /\[데모\] 오늘 첫눈/ }).click();
    await expect(page.getByRole('link', { name: /\[데모\] 서울에 첫눈/ })).toBeVisible();
-   const tiktok = page.getByRole('region', { name: /^TikTok/ });
+   const tiktok = page.getByRole('region', { name: /^\[데모\] 오늘 첫눈/ }).getByRole('list', { name: /세로 영상$/ });
    await expect(tiktok.getByText('[데모] [데모] 오늘 첫눈 틱톡', { exact: true })).toBeVisible();
 
+   // the feed scrolls inside its panel; nothing in it stretches the page (screen-reader text stays anchored to its card)
+   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(page.viewportSize()!.height);
    const axeFeed = await new AxeBuilder({ page }).include('main').analyze();
    expect(axeFeed.violations).toEqual([]);
 
