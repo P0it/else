@@ -100,7 +100,7 @@ type ProjectRow = {
    created_at: string;
    updated_at: string;
 };
-export type Brief = Partial<Record<'audience' | 'format' | 'length' | 'language' | 'mood' | 'budget' | 'boundaries', string>>;
+export type Brief = Partial<Record<'audience' | 'format' | 'length' | 'language' | 'mood' | 'budget' | 'boundaries' | 'reference', string>>;
 export type Hook = { id: 'A' | 'B' | 'C'; text: string };
 
 const projectDto = (r: ProjectRow, extra: { assets?: { id: string; role: string }[]; shotCount?: number } = {}) => ({

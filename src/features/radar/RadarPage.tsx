@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lightbulb, Pin, Plus, Radar, SearchX } from 'lucide-react';
 import { Button } from '@/ui/button';
@@ -7,7 +8,6 @@ import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 import { PageHeader } from '@/layouts/PageHeader';
 import { WorkspaceTabList, WorkspaceTabPanel, WorkspaceTabs } from '@/layouts/WorkspaceTabs';
 import { Inspector, INSPECTOR_BREAKPOINT } from '@/layouts/Inspector';
@@ -19,9 +19,8 @@ import { useMediaQuery } from '@/lib/use-media-query';
 import { api, assetThumbUrl, type IdeaLane } from '@/lib/api';
 import { IDEA_STATUS_LABELS, LANE_LABELS, MEDIUM_LABELS } from '@/features/labels';
 import { IdeaInspector } from '@/features/radar/IdeaInspector';
-import { formatObserved } from '@/features/radar/format';
 import { ScoutPanel } from '@/features/radar/ScoutPanel';
-import { DailyPanel } from '@/features/radar/DailyPanel';
+import { FeedPanel } from '@/features/radar/FeedPanel';
 import { cn } from '@/lib/cn';
 
 const LANES: { value: 'all' | IdeaLane; label: string }[] = [
@@ -30,18 +29,32 @@ const LANES: { value: 'all' | IdeaLane; label: string }[] = [
    { value: 'original', label: LANE_LABELS.original },
    { value: 'experimental', label: LANE_LABELS.experimental },
 ];
+// The radar opens on the feed: things to look at first, no typing (owner feedback 2026-12-25).
+// The old "근거" tab is gone: each idea's sources are in its inspector.
 const TABS = [
-   { value: 'inspiration', label: '영감' },
-   { value: 'daily', label: '데일리' },
-   { value: 'references', label: '레퍼런스' },
-   { value: 'evidence', label: '근거' },
+   { value: 'feed', label: '피드' },
+   { value: 'ideas', label: '아이디어' },
+   { value: 'references', label: '담은 영상' },
 ];
+const TAB_VALUES = new Set(TABS.map((t) => t.value));
 
 export function RadarPage() {
    const wide = useMediaQuery(INSPECTOR_BREAKPOINT);
    const ideasQ = useQuery({ queryKey: ['ideas'], queryFn: api.ideas });
    const ideas = useMemo(() => ideasQ.data?.ideas ?? [], [ideasQ.data]);
-   const [tab, setTab] = useState('inspiration');
+   const [params, setParams] = useSearchParams();
+   const view = params.get('view');
+   const tab = view && TAB_VALUES.has(view) ? view : 'feed';
+   const setTab = (v: string) =>
+      setParams(
+         (p) => {
+            const next = new URLSearchParams(p);
+            if (v === 'feed') next.delete('view');
+            else next.set('view', v);
+            return next;
+         },
+         { replace: true }
+      );
    const [lane, setLane] = useState<'all' | IdeaLane>('all');
    const [search, setSearch] = useState('');
    const [medium, setMedium] = useState('all');
@@ -78,7 +91,7 @@ export function RadarPage() {
       <WorkspaceTabs value={tab} onValueChange={setTab} className="h-full">
          <PageHeader
             title="크리에이티브 레이더"
-            count={ideasQ.data ? ideas.length : undefined}
+            count={tab === 'ideas' && ideasQ.data ? ideas.length : undefined}
             actions={
                <Button size="xs" variant="secondary" onClick={() => setCreating(true)} disabled={ideasQ.isError}>
                   <Plus aria-hidden />새 아이디어
@@ -87,7 +100,7 @@ export function RadarPage() {
             options={
                <>
                   <WorkspaceTabList tabs={TABS} label="레이더 보기" />
-                  <div role="group" aria-label="레인" className={cn('flex items-center gap-1', (tab === 'references' || tab === 'daily') && 'hidden')}>
+                  <div role="group" aria-label="레인" className={cn('flex items-center gap-1', tab !== 'ideas' && 'hidden')}>
                      {LANES.map((l) => (
                         <Button
                            key={l.value}
@@ -106,7 +119,7 @@ export function RadarPage() {
          />
          <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-               <WorkspaceTabPanel value="inspiration" className="flex min-h-0 flex-1 flex-col">
+               <WorkspaceTabPanel value="ideas" className="flex min-h-0 flex-1 flex-col">
                   <div className="border-b border-border-subtle px-4 py-2">
                      <FilterBar
                         search={search}
@@ -183,55 +196,14 @@ export function RadarPage() {
                      )}
                   </div>
                </WorkspaceTabPanel>
-               <WorkspaceTabPanel value="evidence" className="min-h-0 flex-1 overflow-auto p-4">
-                  <p className="text-body mb-3 text-text-secondary">모든 출처는 URL, 관찰 시각, 단위, 출처 유형을 함께 기록합니다. 값이 없으면 알 수 없음으로 둡니다.</p>
-                  {ideas.some((i) => i.sources.length) ? (
-                     <div className="rounded-card border border-border-subtle">
-                        <Table className="table-fixed">
-                           <TableHeader>
-                              <TableRow>
-                                 <TableHead>아이디어</TableHead>
-                                 <TableHead>출처</TableHead>
-                                 <TableHead className="w-36">관찰 시각</TableHead>
-                                 <TableHead className="w-40">지표</TableHead>
-                                 <TableHead className="w-28">값</TableHead>
-                                 <TableHead className="w-32">출처 유형</TableHead>
-                              </TableRow>
-                           </TableHeader>
-                           <TableBody>
-                              {ideas.flatMap((i) =>
-                                 i.sources.map((s) => (
-                                    <TableRow key={s.id}>
-                                       <TableCell className="truncate" title={i.title}>
-                                          {i.title}
-                                       </TableCell>
-                                       <TableCell className="truncate" title={s.url}>
-                                          {s.title}
-                                       </TableCell>
-                                       <TableCell className="text-mono text-text-secondary">{formatObserved(s.observedAt)}</TableCell>
-                                       <TableCell className="truncate text-text-secondary">{s.metric?.label ?? '—'}</TableCell>
-                                       <TableCell className="text-text-muted">
-                                          {s.metric && s.metric.value !== null ? `${s.metric.value} ${s.metric.unit ?? ''}` : '알 수 없음'}
-                                       </TableCell>
-                                       <TableCell className="truncate text-text-muted">{s.provenance}</TableCell>
-                                    </TableRow>
-                                 ))
-                              )}
-                           </TableBody>
-                        </Table>
-                     </div>
-                  ) : (
-                     <EmptyState icon={SearchX} title="기록된 출처가 없습니다" description="아이디어 상세에서 출처를 추가하면 여기에 모입니다." />
-                  )}
-               </WorkspaceTabPanel>
-               <WorkspaceTabPanel value="daily" className="min-h-0 flex-1 overflow-auto p-4">
-                  <DailyPanel />
+               <WorkspaceTabPanel value="feed" className="min-h-0 flex-1 overflow-auto p-4">
+                  <FeedPanel />
                </WorkspaceTabPanel>
                <WorkspaceTabPanel value="references" className="min-h-0 flex-1 overflow-auto p-4">
                   <ScoutPanel ideas={ideas} />
                </WorkspaceTabPanel>
             </div>
-            {selected && tab !== 'references' && tab !== 'daily' && (
+            {selected && tab === 'ideas' && (
                <Inspector
                   open={inspectorOpen}
                   onOpenChange={(o) => {
@@ -250,6 +222,7 @@ export function RadarPage() {
             onOpenChange={setCreating}
             onCreated={(id) => {
                reset();
+               setTab('ideas');
                select(id);
             }}
          />

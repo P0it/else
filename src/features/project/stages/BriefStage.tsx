@@ -124,7 +124,7 @@ export function BriefStage({ project }: { project: Project }) {
                      <Label htmlFor={`brief-${key}`} className="text-meta pt-2 text-text-muted">
                         {label}
                      </Label>
-                     <Textarea id={`brief-${key}`} value={draft[key] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))} rows={key === 'audience' || key === 'boundaries' ? 2 : 1} className="text-body min-h-9" />
+                     <Textarea id={`brief-${key}`} value={draft[key] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))} rows={key === 'reference' ? 6 : key === 'audience' || key === 'boundaries' ? 2 : 1} className="text-body min-h-9" />
                   </div>
                ))}
             </div>

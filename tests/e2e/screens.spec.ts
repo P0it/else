@@ -8,7 +8,7 @@ test.use({ reducedMotion: 'reduce' });
 // screenshots stay deterministic; real persistence is covered by m2b.spec / m2c.spec.
 const SCREENS = [
    ['today', '/today'],
-   ['radar', '/radar'],
+   ['radar', '/radar?view=ideas'],
    ['projects', '/projects'],
    ['script', '/projects/rain-city/script'],
    ['storyboard', '/projects/rain-city/storyboard'],
@@ -28,7 +28,7 @@ for (const [name, path] of SCREENS) {
       if (theme === 'light' && !LIGHT.has(name)) continue;
       test(`screen ${name} ${theme}`, async ({ page }) => {
          await pinAll(page);
-         await open(page, `${path}?theme=${theme}`);
+         await open(page, `${path}${path.includes("?") ? "&" : "?"}theme=${theme}`);
          await waitForImages(page);
          await page.mouse.move(5, 5);
          expect(await hasHorizontalOverflow(page)).toBe(false);
@@ -50,7 +50,7 @@ for (const [name, path] of SCREENS) {
 
 test('radar: keyboard selects a card; inspector panel at 1440, drawer at 1280 that returns focus on Escape', async ({ page }, info) => {
    await pinAll(page);
-   await open(page, '/radar');
+   await open(page, '/radar?view=ideas');
    const card = page.getByRole('button', { name: /새벽 시장 사람들의 첫 마디/ });
    await card.focus();
    await page.keyboard.press('Enter');

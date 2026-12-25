@@ -44,6 +44,7 @@ const Brief = z.object({
    mood: text(500),
    budget: text(500),
    boundaries: text(1000),
+   reference: text(4000),
 }).partial();
 const Stage = z.enum(['brief', 'script', 'storyboard', 'production', 'edit', 'review']);
 const ProjectCreate = z.object({ title: text(200).min(1), mode: z.enum(['idea', 'raw']), format: text(100).optional(), language: text(100).optional(), brief: Brief.optional() });

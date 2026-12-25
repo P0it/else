@@ -1,5 +1,5 @@
 /** Client for the reference scout (M4b). Mirrors server/scout/repo.ts and server/routes/scout.ts. */
-import { request, type Idea, type IdeaLane, type IdeaMedium, type JobDetail, type Source } from '@/lib/api';
+import { request, type Idea, type IdeaLane, type IdeaMedium, type JobDetail, type Project, type Source } from '@/lib/api';
 
 export type ScoutPlatform = 'youtube' | 'tiktok' | 'instagram';
 export type ScoutStatus = 'new' | 'kept' | 'discarded' | 'needs_human';
@@ -46,11 +46,16 @@ export const scoutApi = {
 /** Daily radar (free approximation of what is moving today). Mirrors server/radar/daily.ts and server/routes/radar.ts. */
 export type WatchItem = { id: string; kind: 'keyword' | 'instagram'; value: string; createdAt: string };
 export type DailyPlatform = 'youtube' | 'tiktok' | 'instagram' | 'x';
+/** Why a row is in the feed: one of today's topics, an owner keyword, or a watched account. */
+export type DailyOrigin = 'trend' | 'keyword' | 'account';
+export type DailyTrend = { id: string; rank: number; topic: string; traffic: string | null; pictureUrl: string | null; news: { title: string; url: string; source: string }[]; observedAt: string; provenance: string };
+export type MakeMode = 'footage' | 'generate';
 export type DailyItem = {
    id: string;
    day: string;
    platform: DailyPlatform;
    source: string;
+   origin: DailyOrigin;
    url: string;
    title: string;
    creator: string;
@@ -69,7 +74,8 @@ export const radarApi = {
    watch: () => request<{ watch: WatchItem[] }>('GET', '/api/radar/watch'),
    addWatch: (kind: WatchItem['kind'], value: string) => request<{ watch: WatchItem[] }>('POST', '/api/radar/watch', { kind, value }),
    removeWatch: (id: string) => request<{ watch: WatchItem[] }>('DELETE', `/api/radar/watch/${id}`),
-   daily: (day?: string) => request<{ day: string; today: string; items: DailyItem[]; days: { day: string; count: number }[] }>('GET', `/api/radar/daily${day ? `?day=${day}` : ''}`),
+   daily: (day?: string) => request<{ day: string; today: string; trends: DailyTrend[]; items: DailyItem[]; days: { day: string; count: number }[] }>('GET', `/api/radar/daily${day ? `?day=${day}` : ''}`),
    run: () => request<JobDetail>('POST', '/api/radar/daily/run', {}),
    keep: (id: string) => request<{ item: DailyItem; reference: ScoutReference; alreadyInInbox: boolean }>('POST', `/api/radar/daily/items/${id}/keep`, {}),
+   make: (id: string, mode: MakeMode) => request<{ project: Project; jobId: string; transcript: boolean }>('POST', `/api/radar/daily/items/${id}/make`, { mode }),
 };

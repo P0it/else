@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BarChart2, Check, Heart, ImageOff, Inbox, MessageCircle, Play, Repeat2 } from 'lucide-react';
+import { BarChart2, Check, Heart, ImageOff, Inbox, MessageCircle, Play, Repeat2, Sparkles } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { cn } from '@/lib/cn';
 import { ApiError } from '@/lib/api';
 import { radarApi, type DailyItem } from '@/lib/scout-api';
+import { MakeDialog } from '@/features/radar/MakeDialog';
 
 /** Feed-style cards for the daily radar: videos as thumbnails like the platform grid, X posts like a timeline. */
 
@@ -72,6 +73,7 @@ function KeepButton({ item }: { item: DailyItem }) {
 
 /** TikTok / Instagram / YouTube card: thumbnail first, numbers on top of it, like the platform's own grid. */
 export function VideoCard({ item }: { item: DailyItem }) {
+   const [making, setMaking] = useState(false);
    const vertical = item.platform !== 'youtube';
    const views = metric(item, '조회수');
    const len = duration(item.durationSec);
@@ -106,7 +108,12 @@ export function VideoCard({ item }: { item: DailyItem }) {
             </span>
             <KeepButton item={item} />
          </div>
-         <span className="text-meta w-fit rounded-md bg-surface-selected px-1.5 text-text-muted">{item.source}</span>
+         <Button size="xs" variant="secondary" className="w-full" onClick={() => setMaking(true)}>
+            <Sparkles aria-hidden />
+            <span className="sr-only">{`${item.title || item.url} — `}</span>이걸로 만들기
+         </Button>
+         <span className="text-meta w-fit max-w-full truncate rounded-md bg-surface-selected px-1.5 text-text-muted">{item.source}</span>
+         {making && <MakeDialog item={item} open={making} onOpenChange={setMaking} />}
       </li>
    );
 }

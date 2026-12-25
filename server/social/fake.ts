@@ -12,10 +12,12 @@ export const fakeSocialClient: SocialClient = async (endpoint, input, signal) =>
    const recent = new Date(Date.now() - 3 * 3600_000).toISOString();
    // queries containing '오늘' get freshly posted demo rows (the daily radar keeps only recent posts)
    const today = String(input.query ?? '').includes('오늘');
+   // one distinct video per query, so a topic and a keyword never collapse into the same row
+   const n = String([...String(input.query ?? '')].reduce((h, c) => (h * 31 + c.codePointAt(0)!) % 100000, 7)).padStart(5, '0');
    if (today && endpoint === FREE_ENDPOINTS.youtubeSearch)
-      return ok({ videos: [{ id: 'demoTODAY01', url: 'https://www.youtube.com/watch?v=demoTODAY01', title: `[데모] ${input.query} 오늘 올라온 영상`, channel: { id: 'UCdemo', name: '데모 채널' }, views: 5400, likes: 210, comments: null, durationSeconds: 320, postedAt: recent, thumbnailUrl: 'https://demo.invalid/yt.jpg' }, { id: 'demoOLD0001', url: 'https://www.youtube.com/watch?v=demoOLD0001', title: '[데모] 오래된 영상', channel: { name: '데모' }, views: 1, postedAt: '2020-01-01T00:00:00.000Z' }] });
+      return ok({ videos: [{ id: `demoTOD${n}`.slice(0, 11), url: `https://www.youtube.com/watch?v=${`demoTOD${n}`.slice(0, 11)}`, title: `[데모] ${input.query} 오늘 올라온 영상`, channel: { id: 'UCdemo', name: '데모 채널' }, views: 5400, likes: 210, comments: null, durationSeconds: 320, postedAt: recent, thumbnailUrl: 'https://demo.invalid/yt.jpg' }, { id: 'demoOLD0001', url: 'https://www.youtube.com/watch?v=demoOLD0001', title: '[데모] 오래된 영상', channel: { name: '데모' }, views: 1, postedAt: '2020-01-01T00:00:00.000Z' }] });
    if (today && endpoint === FREE_ENDPOINTS.tiktokSearch)
-      return ok({ videos: [{ id: '7799999999999999999', url: 'https://www.tiktok.com/@demo_today/video/7799999999999999999', text: `[데모] ${input.query} 틱톡`, author: { handle: 'demo_today' }, views: 120000, likes: 9100, comments: 88, shares: 400, durationSeconds: 31, postedAt: recent, thumbnailUrl: 'https://demo.invalid/tt.jpg' }] });
+      return ok({ videos: [{ id: `77999999999999${n}`, url: `https://www.tiktok.com/@demo_today/video/77999999999999${n}`, text: `[데모] ${input.query} 틱톡`, author: { handle: 'demo_today' }, views: 120000, likes: 9100, comments: 88, shares: 400, durationSeconds: 31, postedAt: recent, thumbnailUrl: 'https://demo.invalid/tt.jpg' }] });
    switch (endpoint) {
       case FREE_ENDPOINTS.youtubeSearch:
          return ok({

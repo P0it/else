@@ -58,6 +58,6 @@ test('idea → project → brief → script approval → shots, all persisted ac
    await expect(page.getByText('3샷 · 총 9초')).toBeVisible();
    await page.goto(`${projectUrl}/brief`);
    await expect(page.getByLabel('무드')).toHaveValue('고요함, 따뜻한 마무리');
-   await page.goto('/radar');
+   await page.goto('/radar?view=ideas');
    await expect(page.getByRole('button', { name: new RegExp(TITLE) })).toContainText('프로젝트 진행 중');
 });

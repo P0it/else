@@ -157,7 +157,7 @@ export type NewSource = { title: string; url: string; observedAt: string; proven
 
 export type ProjectStage = 'brief' | 'script' | 'storyboard' | 'production' | 'edit' | 'review';
 export type ProjectMode = 'idea' | 'raw';
-export type Brief = Partial<Record<'audience' | 'format' | 'length' | 'language' | 'mood' | 'budget' | 'boundaries', string>>;
+export type Brief = Partial<Record<'audience' | 'format' | 'length' | 'language' | 'mood' | 'budget' | 'boundaries' | 'reference', string>>;
 export type Hook = { id: 'A' | 'B' | 'C'; text: string };
 export type Project = {
    id: string;

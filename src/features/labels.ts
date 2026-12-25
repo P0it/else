@@ -12,6 +12,7 @@ export const BRIEF_FIELDS = [
    ['mood', '무드'],
    ['budget', '예산'],
    ['boundaries', '창작 경계'],
+   ['reference', '레퍼런스'],
 ] as const;
 
 export const PRESET_LABELS = { '16:9-1080': '16:9 · 1080p', '16:9-720': '16:9 · 720p', '9:16-1080': '9:16 · 1080p', '9:16-720': '9:16 · 720p' } as const;

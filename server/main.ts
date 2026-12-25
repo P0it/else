@@ -8,6 +8,7 @@ const app = await buildApp({
    allowedOrigins: config.allowedOrigins,
    approvedRoots: config.defaultRoots,
    logger: true,
+   dailySchedule: true,
 }).catch((err: unknown) => {
    if (!(err instanceof MigrationError)) throw err;
    // Plain message instead of a stack trace: the owner has to act on it, not debug it.
